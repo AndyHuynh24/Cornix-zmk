@@ -28,3 +28,9 @@ config ZMK_INPUT_PROCESSOR_ACCEL
     bool "Adaptive pointer acceleration input processor"
     default y
     depends on DT_HAS_ZMK_INPUT_PROCESSOR_ACCEL_ENABLED
+
+# The Cornix board definitions (hitsmaxft/zmk-keyboard-cornix) don't mark their
+# //zmk variant as ZMK-ready, so ZMK's CI fails the build with "Missing ZMK Compat"
+# even though the firmware compiles. Flag them here, the way ZMK's own boards do.
+config ZMK_BOARD_COMPAT
+    default y if BOARD_CORNIX_LEFT || BOARD_CORNIX_RIGHT
