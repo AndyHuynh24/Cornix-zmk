@@ -1,0 +1,33 @@
+/*
+ * Standalone: the hub is its own Bluetooth mouse ("Cornix Ball") - for testing before the
+ * keyboard arrives, or using the ball without the Cornix.
+ *
+ * Optional buttons on the free pins (wire a button, or just touch a jumper wire, to GND):
+ *   D0 = left click     D1 = right click     D4 = hold to scroll
+ * Nothing connected = nothing happens (the pins are pulled up).
+ */
+/ {
+    chosen {
+        zmk,kscan = &solo_kscan;
+    };
+
+    solo_kscan: solo_kscan {
+        compatible = "zmk,kscan-gpio-direct";
+        wakeup-source;
+        input-gpios = <&gpio0 2 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,   /* D0 */
+                      <&gpio0 3 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,   /* D1 */
+                      <&gpio0 4 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;   /* D4 */
+    };
+
+    solo_listener {
+        compatible = "zmk,input-listener";
+        device = <&trackball>;
+        input-processors = <&zip_accel>;
+
+        /* layer 1 (hold D4) = ball scrolls. Bigger 2nd number = slower */
+        scroller {
+            layers = <1>;
+            input-processors = <&zip_xy_to_scroll_mapper &zip_scroll_scaler 1 12>;
+        };
+    };
+};

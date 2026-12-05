@@ -1,0 +1,30 @@
+# Cornix Ball firmware extras
+#  - status relay: the Cornix left half sends layer / battery / Bluetooth state to the hub
+#  - hub screen: clean status screen on the hub's OLED (add-on AND standalone mode)
+
+config ZMK_HUB_STATUS
+    bool "Cornix Ball status relay"
+    default y if DT_HAS_ZMK_BEHAVIOR_HUB_STATUS_ENABLED
+
+config ZMK_HUB_STATUS_SENDER
+    bool "Send status to the hub (Cornix left half)"
+    depends on ZMK_HUB_STATUS
+    default y if ZMK_SPLIT_ROLE_CENTRAL
+
+config ZMK_HUB_STATUS_RESEND_SEC
+    int "Resend everything every N seconds (covers the hub reconnecting)"
+    depends on ZMK_HUB_STATUS_SENDER
+    default 10
+
+config ZMK_HUB_STATUS_SCREEN
+    bool "Cornix Ball status screen on the hub"
+    depends on ZMK_DISPLAY && !ZMK_SPLIT_ROLE_CENTRAL
+    select LV_USE_LABEL
+    select LV_USE_ANIMATION
+    select LV_FONT_MONTSERRAT_12
+    select LV_FONT_MONTSERRAT_16
+
+config ZMK_INPUT_PROCESSOR_ACCEL
+    bool "Adaptive pointer acceleration input processor"
+    default y
+    depends on DT_HAS_ZMK_INPUT_PROCESSOR_ACCEL_ENABLED

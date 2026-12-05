@@ -1,0 +1,133 @@
+/*
+ * Raw Accel style pointer acceleration for the Cornix trackball hub (classic / natural / synchronous). Keeps fractional remainders per axis so slow moves are not lost.
+ */
+#define DT_DRV_COMPAT zmk_input_processor_accel
+
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/input/input.h>
+#include <drivers/input_processor.h>
+#include <stdlib.h>
+#include <math.h>
+
+struct accel_config {
+    int32_t mode, sens, sync, motiv, gamma, rate, expo, offset, cap, smooth;
+};
+
+struct accel_data {
+    int32_t dx, dy;          /* motion of the current report */
+    int32_t speed;           /* smoothed speed, counts per second */
+    int64_t last_sync;       /* time of the last report (ms) */
+    int32_t rem_x, rem_y;    /* fractional remainders (x100) */
+    int32_t factor;          /* gain in percent used for the current report */
+};
+
+static int32_t isqrt(int32_t v) {
+    if (v <= 0) {
+        return 0;
+    }
+    int32_t r = v, y = (r + 1) / 2;
+    while (y < r) {
+        r = y;
+        y = (r + v / r) / 2;
+    }
+    return r;
+}
+
+/* Raw Accel style sensitivity, returns percent. speed_cps = counts per second */
+static int32_t gain(const struct accel_config *c, int32_t speed_cps) {
+    float v = speed_cps / 1000.0f;               /* counts per ms */
+    float f = 1.0f;
+    float cap = c->cap / 1000.0f;
+    float off = c->offset / 1000.0f;
+    float x = v > off ? v - off : 0.0f;
+    switch (c->mode) {
+    case 0: /* classic */
+        f = 1.0f + powf((c->rate / 1000.0f) * x, (c->expo / 1000.0f) - 1.0f);   /* exponent 2 = linear */
+        if (f > cap) {
+            f = cap;
+        }
+        break;
+    case 1: /* natural */
+        f = 1.0f + (cap - 1.0f) * (1.0f - expf(-(c->rate / 1000.0f) * x));
+        break;
+    default: { /* synchronous */
+        float s = c->sync / 1000.0f;
+        float m = c->motiv / 1000.0f;
+        float g = c->gamma / 1000.0f;
+        if (v < 0.01f) {
+            v = 0.01f;
+        }
+        f = powf(m, tanhf(g * logf(v / s)));
+        if (f > 1.0f && cap > 1.0f) {
+            /* soft ceiling on the fast side only: slow side untouched */
+            f = 1.0f + (cap - 1.0f) * tanhf((f - 1.0f) / (cap - 1.0f));
+        }
+        break;
+    }
+    }
+    return (int32_t)(f * c->sens / 10.0f + 0.5f);   /* sens x1000 -> percent */
+}
+
+static int accel_handle_event(const struct device *dev, struct input_event *ev, uint32_t p1,
+                              uint32_t p2, struct zmk_input_processor_state *state) {
+    const struct accel_config *c = dev->config;
+    struct accel_data *d = dev->data;
+
+    if (ev->type != INPUT_EV_REL || (ev->code != INPUT_REL_X && ev->code != INPUT_REL_Y)) {
+        return ZMK_INPUT_PROC_CONTINUE;
+    }
+
+    int64_t now = k_uptime_get();
+    if (d->last_sync == 0 || now - d->last_sync > 120) {
+        /* ball was resting: start from slow so the first counts stay precise */
+        d->speed = 0;
+        d->factor = gain(c, 0);
+        d->rem_x = d->rem_y = 0;
+        d->last_sync = now - 8;
+    }
+
+    int32_t *rem = (ev->code == INPUT_REL_X) ? &d->rem_x : &d->rem_y;
+    if (ev->code == INPUT_REL_X) {
+        d->dx += ev->value;
+    } else {
+        d->dy += ev->value;
+    }
+
+    int32_t total = ev->value * d->factor + *rem;
+    int32_t out = total / 100;
+    *rem = total - out * 100;
+    ev->value = out;
+
+    if (ev->sync) {
+        int32_t dt = (int32_t)(now - d->last_sync);
+        if (dt < 1) {
+            dt = 1;
+        }
+        int32_t mag = isqrt(d->dx * d->dx + d->dy * d->dy);
+        int32_t v = mag * 1000 / dt; /* counts per second */
+        d->speed = (d->speed * (100 - c->smooth) + v * c->smooth) / 100;
+        d->factor = gain(c, d->speed);
+        d->dx = d->dy = 0;
+        d->last_sync = now;
+    }
+    return ZMK_INPUT_PROC_CONTINUE;
+}
+
+static const struct zmk_input_processor_driver_api accel_api = {
+    .handle_event = accel_handle_event,
+};
+
+#define ACCEL_INST(n)                                                                              \
+    static struct accel_data accel_data_##n;                                                       \
+    static const struct accel_config accel_config_##n = {                                         \
+        .mode = DT_INST_PROP(n, mode), .sens = DT_INST_PROP(n, sens),                              \
+        .sync = DT_INST_PROP(n, sync_speed), .motiv = DT_INST_PROP(n, motivity),                   \
+        .gamma = DT_INST_PROP(n, gamma), .rate = DT_INST_PROP(n, rate),                            \
+        .expo = DT_INST_PROP(n, exponent), .offset = DT_INST_PROP(n, offset),                      \
+        .cap = DT_INST_PROP(n, cap), .smooth = DT_INST_PROP(n, smoothing),                         \
+    };                                                                                             \
+    DEVICE_DT_INST_DEFINE(n, NULL, NULL, &accel_data_##n, &accel_config_##n, POST_KERNEL,          \
+                          CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, &accel_api);
+
+DT_INST_FOREACH_STATUS_OKAY(ACCEL_INST)

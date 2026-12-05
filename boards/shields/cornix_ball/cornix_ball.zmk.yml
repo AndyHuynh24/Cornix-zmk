@@ -1,0 +1,9 @@
+file_format: "1"
+id: cornix_ball
+name: Cornix Ball (trackball + OLED hardware)
+type: shield
+url: https://github.com/
+requires: [seeed_xiao]
+features:
+  - display
+  - pointer

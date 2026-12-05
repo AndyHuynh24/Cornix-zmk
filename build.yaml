@@ -1,0 +1,27 @@
+# NOW (no keyboard yet):  flash hub_standalone -> the hub is its own Bluetooth mouse.
+# LATER (Cornix arrives): hub_addon -> hub, cornix_left -> left half, cornix_right -> right half.
+#                         The Cornix then works on its own; switch the hub on and the ball joins in.
+# Switching between the two, or pairing acting up: flash the *_reset file first.
+---
+include:
+  # trackball hub (XIAO nRF52840)
+  - board: xiao_ble//zmk
+    shield: cornix_ball cornix_ball_addon
+    artifact-name: hub_addon
+  # hub as its own Bluetooth mouse (use this now, before the keyboard arrives)
+  - board: xiao_ble//zmk
+    shield: cornix_ball cornix_ball_solo
+    artifact-name: hub_standalone
+  - board: xiao_ble//zmk
+    shield: settings_reset
+    artifact-name: hub_reset
+
+  # Cornix halves (boards from hitsmaxft/zmk-keyboard-cornix)
+  - board: cornix_left//zmk
+    shield: cornix_ball_central
+    artifact-name: cornix_left
+  - board: cornix_right//zmk
+    artifact-name: cornix_right
+  - board: cornix_right//zmk
+    shield: settings_reset
+    artifact-name: cornix_reset

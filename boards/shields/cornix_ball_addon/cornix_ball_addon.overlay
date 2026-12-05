@@ -1,0 +1,21 @@
+/* Add-on mode: the hub joins the Cornix as an extra half. Keys: none (mock scanner). */
+#include "../cornix_ball/cornix_ball_split.dtsi"
+
+/ {
+    chosen {
+        zmk,kscan = &addon_kscan;
+    };
+
+    addon_kscan: addon_kscan {
+        compatible = "zmk,kscan-mock";
+        rows = <1>;
+        columns = <1>;
+        events = <0>;
+    };
+};
+
+/* send the trackball's movement to the left half */
+&trackball_split {
+    device = <&trackball>;
+    input-processors = <&zip_accel>;   /* acceleration runs on the hub, before sending */
+};

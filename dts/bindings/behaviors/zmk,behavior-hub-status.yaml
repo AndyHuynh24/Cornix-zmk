@@ -1,0 +1,5 @@
+description: Cornix Ball status relay (central -> trackball hub)
+
+compatible: "zmk,behavior-hub-status"
+
+include: two_param.yaml

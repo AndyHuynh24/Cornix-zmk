@@ -1,0 +1,26 @@
+/* Shared by the hub (sends) and the Cornix left half (receives): the trackball's split input channel. */
+/ {
+    split_inputs {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        trackball_split: trackball_split@0 {
+            compatible = "zmk,input-split";
+            reg = <0>;
+        };
+    };
+
+    /* status relay: left half -> hub screen (node name must stay "hub_stat", max 8 chars) */
+    behaviors {
+        hub_stat: hub_stat {
+            compatible = "zmk,behavior-hub-status";
+            #binding-cells = <2>;
+        };
+    };
+
+    trackball_split_listener: trackball_split_listener {
+        compatible = "zmk,input-listener";
+        status = "disabled";
+        device = <&trackball_split>;
+    };
+};
