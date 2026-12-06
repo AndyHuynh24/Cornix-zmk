@@ -62,12 +62,24 @@ The left half sends its current layer, left/right battery and Bluetooth profile 
   (The right half ignores it - you may see a harmless "Failed to invoke behavior" in its logs.)
 
 ## Right now: trackball on its own (no keyboard needed)
-`hub_standalone.uf2` makes the hub its own Bluetooth mouse called **"Cornix Ball"**.
+`hub_standalone.uf2` makes the hub its own Bluetooth mouse called **"ESH's Bóng"**
+(the name comes from `ZMK_KEYBOARD_NAME` in `boards/shields/cornix_ball_solo/Kconfig.defconfig`).
 1. Hub USB-C in, double-tap reset -> drag `hub_reset.uf2`; double-tap again -> `hub_standalone.uf2`.
-2. Pair "Cornix Ball" in your computer's Bluetooth settings. Roll the ball - the cursor moves.
+2. Pair "ESH's Bóng" in your computer's Bluetooth settings. Roll the ball - the cursor moves.
 3. Optional buttons on the free pins (a button, or just tap a jumper wire, to GND):
    **D0 = left click, D1 = right click, D4 = hold to scroll.**
 4. Screen: CPI + Bluetooth on top, MOUSE / SCROLL in the middle, one wide battery bar.
+
+**Always pairable, 3 computers:**
+- The hub remembers **3 computers** (Bluetooth slots).
+- If the paired computer is away for **15 s**, the hub moves to a free slot so another computer can pair.
+  When a paired computer comes back, the hub switches to it on its own.
+- All 3 slots full and a **new** computer tries to connect (while none of the 3 is connected):
+  the hub forgets the **least recently used** computer and gives its slot to the new one.
+  It never forgets a slot while one of the paired computers is connected.
+- A computer still showing the old name (e.g. "Cornix Ball"): forget/remove the device there first,
+  then pair again.
+
 When the Cornix arrives, flash `hub_reset.uf2` then `hub_addon.uf2` (see Flash above).
 
 ## Hub pins

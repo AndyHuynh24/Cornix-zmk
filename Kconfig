@@ -34,3 +34,17 @@ config ZMK_INPUT_PROCESSOR_ACCEL
 # even though the firmware compiles. Flag them here, the way ZMK's own boards do.
 config ZMK_BOARD_COMPAT
     default y if BOARD_CORNIX_LEFT || BOARD_CORNIX_RIGHT
+
+config ZMK_BLE_AUTO_OPEN
+    bool "Move to a free Bluetooth profile when the paired computer is away"
+    depends on ZMK_BLE && (!ZMK_SPLIT || ZMK_SPLIT_ROLE_CENTRAL)
+
+config ZMK_BLE_AUTO_OPEN_AFTER_SEC
+    int "Seconds the paired computer may be away before the hub becomes pairable"
+    depends on ZMK_BLE_AUTO_OPEN
+    default 15
+
+config ZMK_BLE_AUTO_OPEN_EVICT_LRU
+    bool "All profiles full + a new computer connects: forget the least recently used one"
+    depends on ZMK_BLE_AUTO_OPEN
+    default y
