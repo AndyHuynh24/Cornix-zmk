@@ -102,13 +102,32 @@ static void make_room(struct k_work *work) {
 #endif
 }
 
+/* bt_addr_le_is_bonded() is Zephyr-internal (not in a public header): use bt_foreach_bond() */
+struct bond_lookup {
+    const bt_addr_le_t *addr;
+    bool found;
+};
+
+static void bond_lookup_cb(const struct bt_bond_info *info, void *user_data) {
+    struct bond_lookup *lookup = user_data;
+    if (bt_addr_le_cmp(&info->addr, lookup->addr) == 0) {
+        lookup->found = true;
+    }
+}
+
+static bool addr_is_bonded(const bt_addr_le_t *addr) {
+    struct bond_lookup lookup = {.addr = addr, .found = false};
+    bt_foreach_bond(BT_ID_DEFAULT, bond_lookup_cb, &lookup);
+    return lookup.found;
+}
+
 static void on_connected(struct bt_conn *conn, uint8_t err) {
     struct bt_conn_info info;
     if (err || bt_conn_get_info(conn, &info) < 0 || info.role != BT_CONN_ROLE_PERIPHERAL) {
         return;
     }
     const bt_addr_le_t *dst = bt_conn_get_dst(conn);
-    if (zmk_ble_profile_index(dst) >= 0 || bt_addr_le_is_bonded(BT_ID_DEFAULT, dst)) {
+    if (zmk_ble_profile_index(dst) >= 0 || addr_is_bonded(dst)) {
         return;
     }
     k_work_submit(&make_room_work);
