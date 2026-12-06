@@ -48,3 +48,12 @@ config ZMK_BLE_AUTO_OPEN_EVICT_LRU
     bool "All profiles full + a new computer connects: forget the least recently used one"
     depends on ZMK_BLE_AUTO_OPEN
     default y
+
+config ZMK_HUB_NEW_BT_ADDR
+    bool "Use a new Bluetooth address (computers see the hub as a brand-new device)"
+    depends on ZMK_BLE
+
+config ZMK_HUB_BT_ADDR_SALT
+    hex "Mixed into the factory address; change it to get another fresh address"
+    depends on ZMK_HUB_NEW_BT_ADDR
+    default 0x00B0E6

@@ -21,3 +21,8 @@ if(CONFIG_ZMK_BLE_AUTO_OPEN)
   zephyr_library_include_directories(${APPLICATION_SOURCE_DIR}/include)
   zephyr_library_sources(src/ble_auto_open.c)
 endif()
+
+if(CONFIG_ZMK_HUB_NEW_BT_ADDR)
+  zephyr_library_named(cornix_hub_bt_addr)
+  zephyr_library_sources(src/hub_bt_addr.c)
+endif()
