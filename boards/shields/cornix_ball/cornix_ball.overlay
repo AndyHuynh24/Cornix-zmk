@@ -119,7 +119,7 @@
     compatible = "zmk,input-processor-accel";
     #input-processor-cells = <0>;
     mode = <2>;
-    sens = <480>;           /* unchanged */
+    sens = <520>;           /* was 480: ~8% faster overall, curve shape unchanged */
     sync-speed = <3500>;    /* was ~2100: 3.5 counts/ms, about 111 mm/s of ball */
     motivity = <1400>;      /* unchanged */
     gamma = <1100>;         /* was ~900: sharper switch from slow to fast */
