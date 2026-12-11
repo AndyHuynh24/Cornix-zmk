@@ -8,8 +8,12 @@ Pair ESHHHH (keyboard) and ESH's Bóng (ball) as two devices.
 2. Devices: turn ON "Modify events" for ESHHHH and ESH's Bóng (every entry).
 Without Karabiner use hub_standalone_no_auto_mouse.uf2 instead.
 
-## Mouse keys (hold LEFT MIDDLE thumb)
+## Mouse keys (roll the ball, Karabiner rule above)
 F = left click, D = right click, R = middle click
 
-## Ball modes (hold RIGHT-MOST thumb = CONTROL)
+## Ball modes (hold LEFT MIDDLE thumb = CONTROL)
 hold A + roll = scroll | hold W + roll = tabs | hold G + roll = desktops (up = Mission Control, down = Finder)
+
+## Mac / Windows
+Mac is the default. SETTING (hold left inner thumb) + V toggles WINDOWS:
+Cmd -> Ctrl, Option -> Alt, Control -> Win.

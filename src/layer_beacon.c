@@ -36,8 +36,16 @@ static uint8_t sent_left = BATT_UNKNOWN, sent_right = BATT_UNKNOWN;
 static uint8_t now_left = BATT_UNKNOWN, now_right = BATT_UNKNOWN;
 
 static void fill_payload(void) {
+    /* highest active layer, skipping helper layers (display-name starting with '~') */
     zmk_keymap_layer_index_t idx = zmk_keymap_highest_layer_active();
     const char *name = zmk_keymap_layer_name(zmk_keymap_layer_index_to_id(idx));
+    while (idx > 0 && name && name[0] == '~') {
+        idx--;
+        zmk_keymap_layer_id_t id = zmk_keymap_layer_index_to_id(idx);
+        if (zmk_keymap_layer_active(id)) {
+            name = zmk_keymap_layer_name(id);
+        }
+    }
     char buf[8] = {0};
     if (name && name[0]) {
         strncpy(buf, name, 7);
