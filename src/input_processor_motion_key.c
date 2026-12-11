@@ -19,19 +19,32 @@ struct mk_config {
     int32_t hold_ms;
 };
 
+/* the hub screen only needs "rolling right now": back to idle this soon after the ball stops,
+   so it listens for the keyboard's layer at full speed again (scroll / tabs switch at once) */
+#define ACTIVE_MS 200
+
 struct mk_data {
     const struct device *dev;
-    bool held;
+    bool held;                 /* signal key is down (hold-ms after the last motion) */
+    bool active;               /* ball rolling (ACTIVE_MS after the last motion) */
+    bool want_press, want_active;
     struct k_work press_work;
     struct k_work_delayable release_work;
+    struct k_work_delayable idle_work;
 };
 
 static void press_cb(struct k_work *w) {
     struct mk_data *d = CONTAINER_OF(w, struct mk_data, press_work);
     const struct mk_config *c = d->dev->config;
-    hub_ball_active(true);
-    if (IS_ENABLED(CONFIG_ZMK_MOTION_KEY_SEND)) {
-        raise_zmk_keycode_state_changed_from_encoded(c->keycode, true, k_uptime_get());
+    if (d->want_active) {
+        d->want_active = false;
+        hub_ball_active(true);
+    }
+    if (d->want_press) {
+        d->want_press = false;
+        if (IS_ENABLED(CONFIG_ZMK_MOTION_KEY_SEND)) {
+            raise_zmk_keycode_state_changed_from_encoded(c->keycode, true, k_uptime_get());
+        }
     }
 }
 
@@ -43,6 +56,12 @@ static void release_cb(struct k_work *w) {
     if (IS_ENABLED(CONFIG_ZMK_MOTION_KEY_SEND)) {
         raise_zmk_keycode_state_changed_from_encoded(c->keycode, false, k_uptime_get());
     }
+}
+
+static void idle_cb(struct k_work *w) {
+    struct k_work_delayable *dw = k_work_delayable_from_work(w);
+    struct mk_data *d = CONTAINER_OF(dw, struct mk_data, idle_work);
+    d->active = false;
     hub_ball_active(false);
 }
 
@@ -54,11 +73,22 @@ static int mk_handle_event(const struct device *dev, struct input_event *ev, uin
     if (ev->type != INPUT_EV_REL || ev->value == 0) {
         return ZMK_INPUT_PROC_CONTINUE;
     }
+    bool go = false;
     if (!d->held) {
         d->held = true;
+        d->want_press = true;
+        go = true;
+    }
+    if (!d->active) {
+        d->active = true;
+        d->want_active = true;
+        go = true;
+    }
+    if (go) {
         k_work_submit(&d->press_work);
     }
     k_work_reschedule(&d->release_work, K_MSEC(c->hold_ms));
+    k_work_reschedule(&d->idle_work, K_MSEC(ACTIVE_MS));
     return ZMK_INPUT_PROC_CONTINUE;
 }
 
@@ -67,6 +97,7 @@ static int mk_init(const struct device *dev) {
     d->dev = dev;
     k_work_init(&d->press_work, press_cb);
     k_work_init_delayable(&d->release_work, release_cb);
+    k_work_init_delayable(&d->idle_work, idle_cb);
     return 0;
 }
 

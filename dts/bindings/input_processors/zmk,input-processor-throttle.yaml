@@ -1,0 +1,13 @@
+description: |
+  Adds up relative X/Y motion and passes one report every interval-ms (none lost),
+  so the Bluetooth mouse queue never backs up.
+
+compatible: "zmk,input-processor-throttle"
+
+include: ip_zero_param.yaml
+
+properties:
+  interval-ms:
+    type: int
+    default: 12
+    description: Minimum time between reports

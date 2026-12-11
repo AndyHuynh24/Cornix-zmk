@@ -3,10 +3,12 @@
 Firmware: hub -> hub_standalone.uf2, left half -> cornix_left_solo.uf2, right half -> cornix_right.uf2.
 Pair ESHHHH (keyboard) and ESH's Bóng (ball) as two devices.
 
-## Karabiner-Elements (optional: click right after rolling, without holding the thumb)
-1. Complex Modifications > Add your own rule > paste esh_bong_rule.json > Save.
+## Karabiner-Elements (click right after rolling + ball swipe down opens Finder)
+1. Complex Modifications: remove the old "ESH's Bóng" rule, then Add your own rule >
+   paste esh_bong_rule.json > Save. (The old rule's S / A / G / F17 parts are gone: the
+   ball does scroll / swipes itself now, and they turned a, s, g into other keys after rolling.)
 2. Devices: turn ON "Modify events" for ESHHHH and ESH's Bóng (every entry).
-Without Karabiner use hub_standalone_no_auto_mouse.uf2 instead.
+3. Ball swipe down sends F16; the rule runs `open -a Finder` (no Spotlight typing).
 
 ## Mouse keys (roll the ball, Karabiner rule above)
 F = left click, D = right click, R = middle click

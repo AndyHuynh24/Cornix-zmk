@@ -33,20 +33,6 @@
 
 / {
     behaviors {
-        /* Cmd+Space, type "finder", Enter */
-        open_finder: open_finder {
-            compatible = "zmk,behavior-macro";
-            #binding-cells = <0>;
-            wait-ms = <25>;
-            tap-ms = <25>;
-            bindings
-                = <&macro_tap &kp LG(SPACE)>
-                , <&macro_wait_time 350>
-                , <&macro_tap &kp F &kp I &kp N &kp D &kp E &kp R>
-                , <&macro_wait_time 250>
-                , <&macro_tap &kp RET>
-                ;
-        };
     };
 };
 

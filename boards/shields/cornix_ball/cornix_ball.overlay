@@ -115,6 +115,13 @@
  * More adaptive -> raise motivity. Speeds up too early/late -> raise/lower sync-speed.
  * mode 1 = Natural (rate, cap, offset), mode 0 = Classic (rate, exponent, cap, offset). */
 / {
+    /* one report per 12 ms over Bluetooth (movement is added up, nothing lost) */
+    zip_throttle: zip_throttle {
+        compatible = "zmk,input-processor-throttle";
+        #input-processor-cells = <0>;
+        interval-ms = <12>;
+    };
+
     zip_accel: zip_accel {
         compatible = "zmk,input-processor-accel";
         #input-processor-cells = <0>;

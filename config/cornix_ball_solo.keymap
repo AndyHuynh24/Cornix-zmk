@@ -17,20 +17,6 @@
 
 / {
     behaviors {
-        /* Cmd+Space, type "finder", Enter */
-        open_finder: open_finder {
-            compatible = "zmk,behavior-macro";
-            #binding-cells = <0>;
-            wait-ms = <25>;
-            tap-ms = <25>;
-            bindings
-                = <&macro_tap &kp LG(SPACE)>
-                , <&macro_wait_time 350>
-                , <&macro_tap &kp F &kp I &kp N &kp D &kp E &kp R>
-                , <&macro_wait_time 250>
-                , <&macro_tap &kp RET>
-                ;
-        };
     };
 
     zip_vscroll_only: zip_vscroll_only {
@@ -56,7 +42,7 @@
         desk_right { pattern = <GESTURE_RIGHT>; bindings = <&kp LC(RIGHT)>; };
         desk_left  { pattern = <GESTURE_LEFT>;  bindings = <&kp LC(LEFT)>;  };
         desk_up    { pattern = <GESTURE_UP>;    bindings = <&kp LC(UP)>;    };
-        desk_down  { pattern = <GESTURE_DOWN>;  bindings = <&open_finder>;  };
+        desk_down  { pattern = <GESTURE_DOWN>;  bindings = <&kp F16>;  };   /* Karabiner: F16 -> open Finder */
     };
 
     zip_tab_gesture: zip_tab_gesture {

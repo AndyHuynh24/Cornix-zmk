@@ -29,6 +29,11 @@ config ZMK_INPUT_PROCESSOR_ACCEL
     default y
     depends on DT_HAS_ZMK_INPUT_PROCESSOR_ACCEL_ENABLED
 
+config ZMK_INPUT_PROCESSOR_THROTTLE
+    bool "Trackball report throttle (keeps the Bluetooth mouse queue from backing up)"
+    default y
+    depends on DT_HAS_ZMK_INPUT_PROCESSOR_THROTTLE_ENABLED
+
 config ZMK_FORCE_BT_NAME
     bool "Re-apply this firmware's Bluetooth name over an old saved one"
     default y
