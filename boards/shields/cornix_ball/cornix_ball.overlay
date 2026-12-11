@@ -79,6 +79,9 @@
         /* swap-xy; */
         /* invert-x; */
         invert-y;   /* up/down was reversed */
+        /* never nap while the ball is in use (ZMK active = until 30 s after the last roll):
+           no "wait before it moves" after a short pause. Driver author's own option. */
+        force-awake;
     };
 };
 

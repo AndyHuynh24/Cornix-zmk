@@ -338,14 +338,13 @@ void hub_screen_on_message(uint32_t p1, uint32_t p2) {
 #define KB_GONE_MS 120000      /* batteries: hide them after 2 min without a broadcast */
 static int64_t remote_seen = -100000;
 static int64_t kb_seen = -1000000;
-static bool ball_moving;
 
 /* hub mode follows the Cornix layer: 0 = normal, 1 = SCROLL, 2 = DESKTOP, 3 = TABS, 4 = HSCROLL
    (= the hub's own keymap layers 1..3, whose listener overrides do the scrolling / swiping) */
 static int mode, want_mode;
 
 static bool remote_fresh(void) {
-    return ball_moving || k_uptime_get() - remote_seen < REMOTE_FRESH_MS;
+    return k_uptime_get() - remote_seen < REMOTE_FRESH_MS;
 }
 
 static bool kb_around(void) {
@@ -360,11 +359,6 @@ static int mode_for(const char *name) {
     return 0;
 }
 
-/* listening: nonstop while the ball rests or is in a mode (a layer change is heard within
-   ~20-40 ms); barely (10 ms every 400 ms) while the ball moves the cursor, so the radio
-   stays with the computer */
-static void apply_scan(void);
-
 static void mode_cb(struct k_work *w) {
     if (want_mode != mode) {
         if (mode) {
@@ -374,7 +368,6 @@ static void mode_cb(struct k_work *w) {
         if (mode) {
             zmk_keymap_layer_activate(zmk_keymap_layer_index_to_id(mode), false);
         }
-        apply_scan();
     }
 }
 static K_WORK_DEFINE(mode_work, mode_cb);
@@ -424,38 +417,22 @@ static void scan_cb(const bt_addr_le_t *addr, int8_t rssi, uint8_t type, struct 
     }
 }
 
-static bool scan_ok;
-static void apply_scan(void) {
-    bool light = ball_moving && mode == 0;
+/* Listen nonstop, set up once and never touched again. Continuous + CONFIG_BT_CTLR_SCAN_UNRESERVED
+   (cornix_ball_solo.conf): the listening never reserves the radio, so the connection to the
+   computer always goes first, and a layer change is still heard within ~20-40 ms. */
+static void scan_start_cb(struct k_work *w) {
     struct bt_le_scan_param p = {
         .type = BT_LE_SCAN_TYPE_PASSIVE,
         .options = BT_LE_SCAN_OPT_NONE,
-        .interval = light ? 0x0280 : 0x0060,
-        .window = light ? 0x0010 : 0x0060,
+        .interval = 0x0060,
+        .window = 0x0060,
     };
-    bt_le_scan_stop();
-    scan_ok = bt_le_scan_start(&p, scan_cb) == 0;
-}
-
-static void scan_start_cb(struct k_work *w) {
-    apply_scan();
-    if (!scan_ok) {
+    if (bt_le_scan_start(&p, scan_cb) != 0) {
         /* Bluetooth not ready yet: try again */
         k_work_schedule((struct k_work_delayable *)w, K_SECONDS(2));
     }
 }
 static K_WORK_DELAYABLE_DEFINE(scan_start_work, scan_start_cb);
-
-static void scan_light_cb(struct k_work *w) { apply_scan(); }
-static K_WORK_DEFINE(scan_light_work, scan_light_cb);
-
-void hub_ball_active(bool active) {
-    ball_moving = active;
-    if (!active && remote_layer[0]) {
-        remote_seen = k_uptime_get();   /* grace period while we catch the next broadcast */
-    }
-    k_work_submit(&scan_light_work);
-}
 
 /* keyboard went quiet: drop any mode, fall back to the hub's own layer name */
 static void stale_cb(struct k_work *w) {

@@ -16,7 +16,6 @@ Every push to GitHub builds the firmware (Actions tab). Download the **firmware*
 | `cornix_left_solo.uf2` | Cornix left half |
 | `cornix_right.uf2` | Cornix right half |
 | `hub_reset.uf2` / `cornix_reset.uf2` | clear Bluetooth pairings (flash, then the real firmware) |
-| `hub_standalone_noscan.uf2` | lag test: hub without listening to the keyboard (no layer modes / keyboard batteries) |
 
 Flash: plug in USB, double-tap reset, drag the `.uf2` onto the drive that appears.
 Pair **"ESHHHH"** (keyboard) and **"ESH's Bóng"** (ball) on the computer. Mac setup: mac/README.md.
