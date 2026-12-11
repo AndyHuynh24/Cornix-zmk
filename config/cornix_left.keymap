@@ -16,7 +16,7 @@
  *     hold G + roll = right/left desktop, up = Mission Control, down = Finder
  *
  * Mac is the default (BASE). Bottom row, left to right:
- *   small keys: Control, Option, Cmd | thumbs: Control, CONTROL layer, SETTING (tap = Cmd)
+ *   small keys: Control, Option, Control | thumbs: Cmd, CONTROL layer, SETTING (tap = Option)
  *   thumbs: NUMPAD, Space/NUMBER, Option | small keys: Control
  * WINDOWS (SETTING + V to toggle) swaps the modifiers: Cmd -> Ctrl, Option -> Alt,
  *   Control -> Win. CONTROL / NUMBER / NUMPAD / SETTING get the same swap through the
@@ -103,7 +103,7 @@
 &trans     &trans  &trans     &trans     &trans  &trans                          &trans  &trans  &trans  &trans     &trans  &trans
 &trans     &trans  &trans     &trans     &trans  &trans                          &trans  &trans  &trans  &trans     &trans  &trans
 &trans     &trans  &trans     &trans     &trans  &trans          &trans  &trans  &trans  &trans  &trans  &trans     &trans  &trans
-&kp LGUI   &trans  &kp LCTRL  &kp LGUI   &trans  &lt SETTG LCTRL                 &trans  &trans  &trans  &kp RGUI   &trans  &trans
+&kp LGUI   &trans  &kp LGUI   &kp LCTRL  &trans  &trans                          &trans  &trans  &trans  &kp RGUI   &trans  &trans
             >;
         };
 
