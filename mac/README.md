@@ -10,4 +10,6 @@ Without Karabiner use hub_standalone_no_auto_mouse.uf2 instead.
 
 ## Mouse keys (hold LEFT MIDDLE thumb)
 F = left click, D = right click, R = middle click
+
+## Ball modes (hold RIGHT-MOST thumb = CONTROL)
 hold A + roll = scroll | hold W + roll = tabs | hold G + roll = desktops (up = Mission Control, down = Finder)

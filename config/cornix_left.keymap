@@ -8,12 +8,12 @@
  *
  * Trackball = separate Bluetooth mouse (hub_standalone). This half broadcasts its layer;
  * the hub listens and does scroll / swipes itself (no Mac app needed).
- *   hold LEFT MIDDLE thumb -> CONTROL layer + mouse keys on top:
+ *   MOUSE (hold LEFT MIDDLE thumb, or roll the ball with the Karabiner rule): clicks only
  *     F = left click, D = right click, R = middle click
+ *   CONTROL (hold RIGHT-MOST thumb): arrows / Home / End ... plus what the ball does:
  *     hold A + roll = scroll (locks to vertical or horizontal)
  *     hold W + roll = next / previous tab
  *     hold G + roll = right/left desktop, up = Mission Control, down = Finder
- *   plain CONTROL (with Down/Right arrows on D/F) is also on the right-most thumb.
  *
  * Layer names (display-name) show on the hub screen: max 7 letters.
  */
@@ -69,7 +69,7 @@
 &kp TAB    &kp Q   &kp W   &kp E      &kp R      &kp T                                &kp Y      &kp U          &kp I      &kp O    &kp P     &kp MINUS
 &kp CAPS   &kp A   &kp S   &kp D      &kp F      &kp G                                &kp H      &kp J          &kp K      &kp L    &kp SEMI  &kp RET
 &kp LSHFT  &kp Z   &kp X   &kp C      &kp V      &kp B         &kp CAPS  &kp K_MUTE   &kp N      &kp M          &kp COMMA  &kp DOT  &kp FSLH  &kp RSHIFT
-&trans     &trans  &trans  &kp LGUI   &mo MOUSE  &lt SETTG LGUI                       &mo NUMPD  &lt NUMBR SPACE &mo CTROL &trans   &trans    &trans
+&trans     &trans  &trans  &kp LGUI   &mo CTROL  &lt SETTG LGUI                       &mo NUMPD  &lt NUMBR SPACE &mo CTROL &trans   &trans    &trans
             >;
             sensor-bindings =
                 <&inc_dec_kp C_VOLUME_UP C_VOLUME_DOWN>,
@@ -78,9 +78,10 @@
 
         control_layer {
             display-name = "CONTROL";
+            //  hold A = ball scrolls, hold W = tab swipes, hold G = desktop swipes (the hub does these)
             bindings = <
-&kp ESC    &trans  &trans    &kp UP     &trans     &trans                             &trans     &trans     &trans     &trans     &trans    &trans
-&trans     &trans  &kp LEFT  &kp DOWN   &kp RIGHT  &trans                             &trans     &trans     &kp HOME   &kp PG_UP  &kp BSPC  &trans
+&kp ESC    &trans      &mo TABS  &kp UP     &trans     &trans                             &trans     &trans     &trans     &trans     &trans    &trans
+&trans     &mo SCROLL  &kp LEFT  &kp DOWN   &kp RIGHT  &mo DESK                           &trans     &trans     &kp HOME   &kp PG_UP  &kp BSPC  &trans
 &kp LSHFT  &trans  &trans    &trans     &trans     &trans     &trans  &trans          &trans     &kp DEL    &kp END    &kp PG_DN  &trans    &kp RSHFT
 &trans     &trans  &trans    &kp LGUI   &trans     &kp LGUI                           &trans     &kp SPACE  &kp RALT   &trans     &trans    &trans
             >;
@@ -138,16 +139,12 @@
 
         mouse_layer {
             display-name = "MOUSE";
-            //  CONTROL layer with the mouse keys on top (left middle thumb):
-            //  F = left click, D = right click, R = middle click,
-            //  hold A = ball scrolls, hold W = tab swipes, hold G = desktop swipes (the hub does these)
-            //  everything else = CONTROL (Esc, arrows on E/S, Home/End/PgUp/PgDn/Del/Bspc ...)
-            //  D/F arrows (Down/Right) are clicks here; full CONTROL stays on the right-most thumb
+            //  clicks only: F = left click, D = right click, R = middle click (everything else = BASE)
             bindings = <
-&kp ESC    &trans      &mo TABS  &kp UP     &mkp MCLK  &trans                             &trans     &trans     &trans     &trans     &trans    &trans
-&trans     &mo SCROLL  &kp LEFT  &mkp RCLK  &mkp LCLK  &mo DESK                           &trans     &trans     &kp HOME   &kp PG_UP  &kp BSPC  &trans
-&kp LSHFT  &trans      &trans    &trans     &trans     &trans     &trans  &trans          &trans     &kp DEL    &kp END    &kp PG_DN  &trans    &kp RSHFT
-&trans     &trans      &trans    &kp LGUI   &trans     &kp LGUI                           &trans     &kp SPACE  &kp RALT   &trans     &trans    &trans
+&trans  &trans  &trans  &trans     &mkp MCLK  &trans                          &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &mkp RCLK  &mkp LCLK  &trans                          &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans     &trans     &trans          &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans     &trans     &trans                          &trans  &trans  &trans  &trans  &trans  &trans
             >;
         };
 
