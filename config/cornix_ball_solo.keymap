@@ -37,8 +37,8 @@
         always-active;
         suppress-movement;
         enable-eager-mode;
-        stroke-size = <300>;          /* ball travel per swipe; bigger = less sensitive */
-        gesture-cooldown-ms = <450>;
+        stroke-size = <280>;          /* raw ball travel per swipe (~9 mm, was ~2x); bigger = less sensitive */
+        gesture-cooldown-ms = <350>;  /* pause before the next swipe counts */
         desk_right { pattern = <GESTURE_RIGHT>; bindings = <&kp LC(RIGHT)>; };
         desk_left  { pattern = <GESTURE_LEFT>;  bindings = <&kp LC(LEFT)>;  };
         desk_up    { pattern = <GESTURE_UP>;    bindings = <&kp LC(UP)>;    };
@@ -51,8 +51,8 @@
         always-active;
         suppress-movement;
         enable-eager-mode;
-        stroke-size = <250>;
-        gesture-cooldown-ms = <300>;
+        stroke-size = <220>;          /* raw ball travel per swipe (~7 mm, was ~2x) */
+        gesture-cooldown-ms = <250>;
         tab_right { pattern = <GESTURE_RIGHT>; bindings = <&kp LC(TAB)>;      };
         tab_left  { pattern = <GESTURE_LEFT>;  bindings = <&kp LC(LS(TAB))>;  };
     };

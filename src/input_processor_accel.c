@@ -84,7 +84,8 @@ static int accel_handle_event(const struct device *dev, struct input_event *ev, 
         /* ball was resting: start from slow so the first counts stay precise */
         d->speed = 0;
         d->factor = gain(c, 0);
-        d->rem_x = d->rem_y = 0;
+        /* keep rem_x / rem_y: a tiny nudge smaller than one pixel adds up with the next one
+           instead of being thrown away (that was the rare "it didn't move" on small moves) */
         d->last_sync = now - 8;
         d->fresh = true;
     }

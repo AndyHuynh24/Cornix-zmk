@@ -21,7 +21,7 @@ struct mk_config {
 
 /* the hub screen only needs "rolling right now": back to idle this soon after the ball stops,
    so it listens for the keyboard's layer at full speed again (scroll / tabs switch at once) */
-#define ACTIVE_MS 200
+#define ACTIVE_MS 500
 
 struct mk_data {
     const struct device *dev;
