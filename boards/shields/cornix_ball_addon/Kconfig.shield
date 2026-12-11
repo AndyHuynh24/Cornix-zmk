@@ -1,2 +1,0 @@
-config SHIELD_CORNIX_BALL_ADDON
-    def_bool $(shields_list_contains,cornix_ball_addon)

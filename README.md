@@ -1,74 +1,56 @@
-# Cornix + Cornix Ball - ZMK firmware (add-on mode)
+# Cornix + Cornix Ball - ZMK firmware
 
-The Cornix left half is always the main controller. The trackball hub is an optional extra "half":
-switch it on and the ball works, leave it at home and the keyboard works exactly the same.
-No mode switching, no re-flashing.
+The keyboard (Cornix) and the trackball hub ("ESH's Bóng") are two separate Bluetooth devices.
+The keyboard works on its own; the ball goes straight to the computer.
+The left half broadcasts its layer and both halves' battery levels; the hub listens (no pairing
+between them) to show them on its screen and to switch the ball into scroll / tabs / desktop mode.
 
 Cornix boards come from hitsmaxft/zmk-keyboard-cornix (ZMK main, Zephyr 4.1).
 
-## Build (no install)
-1. Push this folder to a new GitHub repo.
-2. **Actions** tab -> the build runs by itself.
-3. Download the **firmware** artifact and unzip.
+## Build
+Every push to GitHub builds the firmware (Actions tab). Download the **firmware** artifact.
 
-## Flash (once)
-1. **Back up first**: download your current Cornix firmware zip from Jezail Funder (your way back to Vial).
-2. Hub (XIAO): USB-C in, double-tap reset -> drag `hub_reset.uf2`, then double-tap again -> `hub_addon.uf2`.
-3. Each Cornix half: enter its UF2 bootloader (double-press reset), drag `cornix_reset.uf2`,
-   then `cornix_left.uf2` on the left half and `cornix_right.uf2` on the right half.
-   (Cornix ZMK builds use the no-SoftDevice layout - no SoftDevice restore needed on current boards.
-   If a half won't take it, see bootloader/README.md in hitsmaxft/zmk-keyboard-cornix.)
-4. Switch all three on near each other. The halves and the hub find each other by themselves.
-5. Pair **"ESHHHH"** on your computer (the hub never pairs with the computer itself).
+| File | Flash onto |
+|---|---|
+| `hub_standalone.uf2` | trackball hub (XIAO nRF52840) |
+| `cornix_left_solo.uf2` | Cornix left half |
+| `cornix_right.uf2` | Cornix right half |
+| `hub_reset.uf2` / `cornix_reset.uf2` | clear Bluetooth pairings (flash, then the real firmware) |
+| `hub_standalone_noscan.uf2` | lag test: hub without listening to the keyboard (no layer modes / keyboard batteries) |
 
-## Keys (config/cornix_ball_central.keymap)
-Esh's Corne keymap (An0nymous777/zmk-config-eshcorne) moved over 1:1 - same 3 rows + 6 thumbs.
-Layers: BASE, CONTROL, NUMBER, NUMPAD, SETTING, MAC, GAME + MOUSE (with SCROLL / TABS helpers).
+Flash: plug in USB, double-tap reset, drag the `.uf2` onto the drive that appears.
+Pair **"ESHHHH"** (keyboard) and **"ESH's Bóng"** (ball) on the computer. Mac setup: mac/README.md.
+
+## Keys (config/cornix_left.keymap)
+Mac is the default; SETTING (hold left inner thumb) + V toggles WINDOWS (Cmd -> Ctrl, Control -> Win).
 
 | Hold | Then | Ball does |
 |---|---|---|
-| right-most thumb (was R-Alt) | | **MOUSE** - roll with the left hand; J = left, K = right, L = middle click |
-| right-most thumb | + H | **SCROLL** |
-| right-most thumb | + Y | **TABS** - roll right = next tab, left = previous |
+| left middle thumb (CONTROL) | + A | scroll (locks to vertical or horizontal) |
+| left middle thumb (CONTROL) | + W | next / previous tab |
+| left middle thumb (CONTROL) | + G | desktops: left/right, up = Mission Control, down = Finder |
 
-R-Alt is still on the CONTROL / NUMBER / NUMPAD / SETTING layers (same spot).
-Cornix-only keys: the 2 encoder presses keep Caps / Mute, the 6 small bottom keys are unused.
+Clicks after rolling the ball (F / D / R) need the Karabiner rule in mac/.
 
-## Tuning
-- Cursor speed: `cpi = <800>;` in boards/shields/cornix_ball/cornix_ball.overlay
-- Wrong direction: uncomment `invert-x;` / `invert-y;` / `swap-xy;` there
-- Scroll speed: `&zip_scroll_scaler 1 12` in the keymap (bigger 2nd number = slower)
-- Scroll goes the wrong way: add `&zip_scroll_transform INPUT_TRANSFORM_Y_INVERT` after the scaler
-  (and `#include <dt-bindings/zmk/input_transform.h>`)
-- Tab switching too touchy: raise `stroke-size = <250>;`
+## Tuning (hub)
+- Cursor speed / acceleration: `cpi` and `zip_accel` in boards/shields/cornix_ball/cornix_ball.overlay
+- Wrong direction: `invert-x;` / `invert-y;` / `swap-xy;` there
+- Scroll speed: `&zip_scroll_scaler (-1) 24` in boards/shields/cornix_ball_solo/cornix_ball_solo.overlay
+  (bigger 2nd number = slower, (-1) flips the direction)
+- Tab / desktop swipes too touchy: raise `stroke-size` in config/cornix_ball_solo.keymap
+- Battery refresh on the hub screen: `CONFIG_ZMK_LAYER_BEACON_BATT_SEC` in config/cornix_left.conf
 - Screen upside down: delete `segment-remap;` and `com-invdir;`
 
 ## Hub screen
-The left half sends its current layer, left/right battery and Bluetooth profile to the hub
-(src/hub_status_sender.c, every change + a full resend every 10 s). The hub draws:
 
     800 CPI                  BT1 (o)
 
-                MOUSE                (active layer, large)
+                SCROLL               (keyboard's layer, large)
 
     L        82   R        79   B        64
-    (=======   )  (=======   )  (=====     )   (rounded progress bars)
+    (=======   )  (=======   )  (=====     )
 
-- Layer names come from `display-name` in the keymap (max 7 letters), so renames in ZMK Studio show up.
-- "NO LINK" = the hub isn't connected to the keyboard.
-- B is the hub's own battery. The keyboard works the same whether the hub is on or off.
-- How it works: a tiny "hub_stat" behavior with global reach; the left half triggers it,
-  ZMK delivers it to every follower half, and the hub turns it into screen updates.
-  (The right half ignores it - you may see a harmless "Failed to invoke behavior" in its logs.)
-
-## Right now: trackball on its own (no keyboard needed)
-`hub_standalone.uf2` makes the hub its own Bluetooth mouse called **"Cornix Ball"**.
-1. Hub USB-C in, double-tap reset -> drag `hub_reset.uf2`; double-tap again -> `hub_standalone.uf2`.
-2. Pair "Cornix Ball" in your computer's Bluetooth settings. Roll the ball - the cursor moves.
-3. Optional buttons on the free pins (a button, or just tap a jumper wire, to GND):
-   **D0 = left click, D1 = right click, D4 = hold to scroll.**
-4. Screen: CPI + Bluetooth on top, MOUSE / SCROLL in the middle, one wide battery bar.
-When the Cornix arrives, flash `hub_reset.uf2` then `hub_addon.uf2` (see Flash above).
+L / R = keyboard halves (from the broadcast, "--" if the keyboard isn't heard for 2 min), B = hub.
 
 ## Hub pins
-SDIO D9 · SCLK D6 · nCS D3 · MOTION D2 · OLED SCL D7 · SDA D8 · buttons (standalone) D0 D1 D4 · free: D5 D10
+SDIO D9 · SCLK D6 · nCS D3 · MOTION D2 · OLED SCL D7 · SDA D8 · buttons D0 D1 D4 · free: D5 D10

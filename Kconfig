@@ -18,7 +18,7 @@ config ZMK_HUB_STATUS_RESEND_SEC
 
 config ZMK_HUB_STATUS_SCREEN
     bool "Cornix Ball status screen on the hub"
-    depends on ZMK_DISPLAY && (!ZMK_SPLIT_ROLE_CENTRAL || SHIELD_CORNIX_BALL_BRAIN)
+    depends on ZMK_DISPLAY && !ZMK_SPLIT_ROLE_CENTRAL
     select LV_USE_LABEL
     select LV_USE_ANIMATION
     select LV_FONT_MONTSERRAT_12

@@ -1,6 +1,6 @@
 /*
- * Esh's keymap - KEYBOARD-ONLY MODE: the Cornix left half is the main controller, no trackball hub.
- * Same layers as brain mode (mouse-layer clicks still work, there is just no ball).
+ * Esh's keymap: the Cornix left half is the keyboard's main controller.
+ * The trackball hub is its own Bluetooth mouse (hub_standalone).
  *
  * Corne -> Cornix: the 3 key rows and 6 thumb keys are 1:1. The Cornix's extra keys
  * (2 encoder presses in the middle, 3 small keys under each outer column) keep the

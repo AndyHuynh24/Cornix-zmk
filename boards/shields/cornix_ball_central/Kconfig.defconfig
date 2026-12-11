@@ -1,6 +1,0 @@
-if SHIELD_CORNIX_BALL_CENTRAL
-
-config ZMK_POINTING
-    default y
-
-endif
