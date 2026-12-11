@@ -20,6 +20,7 @@ struct accel_data {
     int64_t last_sync;       /* time of the last report (ms) */
     int32_t rem_x, rem_y;    /* fractional remainders (x100) */
     int32_t factor;          /* gain in percent used for the current report */
+    bool fresh;              /* first report after a rest: take its speed as-is */
 };
 
 static int32_t isqrt(int32_t v) {
@@ -85,6 +86,7 @@ static int accel_handle_event(const struct device *dev, struct input_event *ev, 
         d->factor = gain(c, 0);
         d->rem_x = d->rem_y = 0;
         d->last_sync = now - 8;
+        d->fresh = true;
     }
 
     int32_t *rem = (ev->code == INPUT_REL_X) ? &d->rem_x : &d->rem_y;
@@ -106,7 +108,13 @@ static int accel_handle_event(const struct device *dev, struct input_event *ev, 
         }
         int32_t mag = isqrt(d->dx * d->dx + d->dy * d->dy);
         int32_t v = mag * 1000 / dt; /* counts per second */
-        d->speed = (d->speed * (100 - c->smooth) + v * c->smooth) / 100;
+        if (d->fresh) {
+            /* starting from rest: no easing in from zero, or the cursor lags behind the ball */
+            d->speed = v;
+            d->fresh = false;
+        } else {
+            d->speed = (d->speed * (100 - c->smooth) + v * c->smooth) / 100;
+        }
         d->factor = gain(c, d->speed);
         d->dx = d->dy = 0;
         d->last_sync = now;
