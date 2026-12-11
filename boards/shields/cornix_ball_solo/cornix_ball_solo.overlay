@@ -38,7 +38,7 @@
            (-1) flips the direction; bigger 2nd number = slower */
         scroller {
             layers = <1>;
-            input-processors = <&zip_motion_key &zip_axis_snap &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 16>;
+            input-processors = <&zip_motion_key &zip_axis_snap &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 24>;
         };
         /* layer 2 = desktop swipes, layer 3 = tab swipes (gestures defined in the keymap) */
         desktop_swiper {

@@ -38,6 +38,12 @@ include:
   - board: xiao_ble//zmk
     shield: cornix_ball cornix_ball_solo
     artifact-name: hub_standalone
+  # lag test: same as hub_standalone but doesn't listen for the keyboard's broadcast
+  # (radio only talks to the computer; no layer modes / keyboard batteries on the screen)
+  - board: xiao_ble//zmk
+    shield: cornix_ball cornix_ball_solo
+    cmake-args: -DCONFIG_ZMK_HUB_LAYER_BEACON_RX=n
+    artifact-name: hub_standalone_noscan
 
   # --- resets (clear pairings) ---
   - board: xiao_ble//zmk
