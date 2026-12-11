@@ -10,8 +10,9 @@
  *
  * Add-on mode: layer / left battery / right battery / Bluetooth come from the Cornix left
  * half (hub_status_sender.c); B is the hub's own battery.
- * Standalone mode (no keyboard): the hub shows its own layer, Bluetooth and one wide
- * battery bar. CPI is the trackball setting in both.
+ * Standalone mode: the hub shows its own Bluetooth. If the Cornix's broadcast is heard
+ * (CONFIG_ZMK_HUB_LAYER_BEACON_RX), the layer and L / R batteries come from it, else one wide
+ * battery bar. CPI is the trackball setting in all modes.
  */
 #include <zephyr/kernel.h>
 #include <string.h>
@@ -102,6 +103,8 @@ static char shown_layer[8];
 #if IS_ENABLED(CONFIG_ZMK_HUB_LAYER_BEACON_RX)
 static char remote_layer[8];
 static bool remote_fresh(void);
+static int remote_batt[2] = {-1, -1};   /* left, right: from the keyboard's broadcast */
+static bool kb_around(void);
 #endif
 static lv_obj_t *bar_fill[3], *bar_val[3];
 static int bar_w[3];
@@ -209,6 +212,9 @@ static void redraw(void) {
 #if HUB_BRAIN
     set_battery(0, src_batt[left_src]);
     set_battery(1, src_batt[1 - left_src]);
+#elif IS_ENABLED(CONFIG_ZMK_HUB_LAYER_BEACON_RX) && !HUB_ADDON
+    set_battery(0, kb_around() ? remote_batt[0] : -1);
+    set_battery(1, kb_around() ? remote_batt[1] : -1);
 #else
     set_battery(0, st.linked ? st.batt_left : -1);
     set_battery(1, st.linked ? right_battery() : -1);
@@ -261,7 +267,7 @@ lv_obj_t *zmk_display_status_screen(void) {
     lv_obj_set_pos(lbl_layer, 0, LAYER_Y);
 
     /* bottom: batteries */
-#if HUB_ADDON || HUB_BRAIN
+#if HUB_ADDON || HUB_BRAIN || IS_ENABLED(CONFIG_ZMK_HUB_LAYER_BEACON_RX)
     make_battery(screen, 0, "L", 0 * COL_STEP, COL_W);
     make_battery(screen, 1, "R", 1 * COL_STEP, COL_W);
     make_battery(screen, 2, "B", 2 * COL_STEP, COL_W);
@@ -314,7 +320,9 @@ void hub_screen_on_message(uint32_t p1, uint32_t p2) {
 #include <zephyr/bluetooth/bluetooth.h>
 
 #define REMOTE_FRESH_MS 4000   /* no broadcast for this long = keyboard off/away */
+#define KB_GONE_MS 120000      /* batteries: hide them after 2 min without a broadcast */
 static int64_t remote_seen = -100000;
+static int64_t kb_seen = -1000000;
 static bool ball_moving;
 
 /* hub mode follows the Cornix layer: 0 = normal, 1 = SCROLL, 2 = DESKTOP, 3 = TABS
@@ -323,6 +331,10 @@ static int mode, want_mode;
 
 static bool remote_fresh(void) {
     return ball_moving || k_uptime_get() - remote_seen < REMOTE_FRESH_MS;
+}
+
+static bool kb_around(void) {
+    return k_uptime_get() - kb_seen < KB_GONE_MS;
 }
 
 static int mode_for(const char *name) {
@@ -351,14 +363,31 @@ static void mode_cb(struct k_work *w) {
 static K_WORK_DEFINE(mode_work, mode_cb);
 
 static bool parse_ad(struct bt_data *d, void *user) {
-    if (d->type == BT_DATA_MANUFACTURER_DATA && d->data_len >= 5 && d->data_len <= 12 &&
+    /* 0xFFFF 'E' 'S' 'H' <name, max 7> [0x00 <left %> <right %>]   (battery 0xFF = unknown) */
+    if (d->type == BT_DATA_MANUFACTURER_DATA && d->data_len >= 5 && d->data_len <= 15 &&
         d->data[0] == 0xFF && d->data[1] == 0xFF && d->data[2] == 'E' && d->data[3] == 'S' &&
         d->data[4] == 'H') {
+        const uint8_t *pl = &d->data[5];
+        int n = d->data_len - 5;
+        int name_len = 0;
+        while (name_len < n && name_len < 7 && pl[name_len] != 0) {
+            name_len++;
+        }
         char buf[8] = {0};
-        memcpy(buf, &d->data[5], d->data_len - 5);
-        bool changed = strcmp(buf, remote_layer) != 0 || !remote_fresh();
+        memcpy(buf, pl, name_len);
+        bool changed = strcmp(buf, remote_layer) != 0 || !remote_fresh() || !kb_around();
+        if (name_len + 3 <= n && pl[name_len] == 0) {
+            int bl = pl[name_len + 1] == 0xFF ? -1 : pl[name_len + 1];
+            int br = pl[name_len + 2] == 0xFF ? -1 : pl[name_len + 2];
+            if (bl != remote_batt[0] || br != remote_batt[1]) {
+                remote_batt[0] = bl;
+                remote_batt[1] = br;
+                changed = true;
+            }
+        }
         memcpy(remote_layer, buf, sizeof(buf));
         remote_seen = k_uptime_get();
+        kb_seen = remote_seen;
         int m = mode_for(buf);
         if (m != want_mode) {
             want_mode = m;

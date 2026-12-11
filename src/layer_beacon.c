@@ -1,28 +1,41 @@
 /*
- * Layer beacon (keyboard side): broadcasts the current layer name in a tiny non-connectable
- * Bluetooth advertisement, so the trackball hub can show it on its screen without being
- * paired or connected to the keyboard.
- *   payload: manufacturer data 0xFFFF 'E' 'S' 'H' <name, up to 7 chars>
+ * Layer beacon (keyboard side): broadcasts the current layer name, plus both halves' battery
+ * levels, in a tiny non-connectable Bluetooth advertisement, so the trackball hub can show them
+ * on its screen without being paired or connected to the keyboard.
+ *   payload: manufacturer data 0xFFFF 'E' 'S' 'H' <name, up to 7 chars> 0x00 <left %> <right %>
+ *            (battery 0xFF = not known yet; hubs on older firmware just read the name)
  *   fast (20 ms) for 1.5 s after a layer change, then slow (500 ms) as a keep-alive.
+ *   Battery numbers ride along in the same broadcast and are refreshed only every
+ *   CONFIG_ZMK_LAYER_BEACON_BATT_SEC seconds (default 15 min), or as soon as one is first known.
  */
 #include <zephyr/kernel.h>
 #include <zephyr/init.h>
 #include <zephyr/bluetooth/bluetooth.h>
 #include <string.h>
+#include <stdio.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/layer_state_changed.h>
+#include <zmk/events/battery_state_changed.h>
+#include <zmk/battery.h>
 #include <zmk/keymap.h>
 
 #define FAST_INT 0x20   /* 20 ms   */
 #define SLOW_INT 0x320  /* 500 ms  */
 #define FAST_MS 1500
 
+#define BATT_UNKNOWN 0xFF
+
 static struct bt_le_ext_adv *adv;
-static uint8_t mfg[2 + 3 + 7] = {0xFF, 0xFF, 'E', 'S', 'H'};
+static uint8_t mfg[2 + 3 + 7 + 1 + 2] = {0xFF, 0xFF, 'E', 'S', 'H'};
 static uint8_t mfg_len = 5;
 static bool fast;
 
-static void fill_name(void) {
+/* what the broadcast currently says (only changed by the battery refresh) */
+static uint8_t sent_left = BATT_UNKNOWN, sent_right = BATT_UNKNOWN;
+/* latest readings */
+static uint8_t now_left = BATT_UNKNOWN, now_right = BATT_UNKNOWN;
+
+static void fill_payload(void) {
     zmk_keymap_layer_index_t idx = zmk_keymap_highest_layer_active();
     const char *name = zmk_keymap_layer_name(zmk_keymap_layer_index_to_id(idx));
     char buf[8] = {0};
@@ -33,7 +46,10 @@ static void fill_name(void) {
     }
     size_t n = strlen(buf);
     memcpy(&mfg[5], buf, n);
-    mfg_len = 5 + n;
+    mfg[5 + n] = 0x00;
+    mfg[5 + n + 1] = sent_left;
+    mfg[5 + n + 2] = sent_right;
+    mfg_len = 5 + n + 3;
 }
 
 static int restart(uint16_t interval) {
@@ -67,23 +83,67 @@ static void slow_cb(struct k_work *w) {
 static K_WORK_DELAYABLE_DEFINE(slow_work, slow_cb);
 
 static void update_cb(struct k_work *w) {
-    fill_name();
+    fill_payload();
     fast = true;
     restart(FAST_INT);
     k_work_reschedule(&slow_work, K_MSEC(FAST_MS));
 }
 static K_WORK_DELAYABLE_DEFINE(update_work, update_cb);
 
+/* put the latest battery readings into the broadcast (keeps the current speed) */
+static void push_batteries(void) {
+    sent_left = now_left;
+    sent_right = now_right;
+    if (adv) {
+        fill_payload();
+        restart(fast ? FAST_INT : SLOW_INT);
+    }
+}
+
+static void batt_tick_cb(struct k_work *w) {
+    now_left = zmk_battery_state_of_charge();
+    push_batteries();
+    k_work_reschedule((struct k_work_delayable *)w, K_SECONDS(CONFIG_ZMK_LAYER_BEACON_BATT_SEC));
+}
+static K_WORK_DELAYABLE_DEFINE(batt_tick_work, batt_tick_cb);
+
+/* a battery reading arrived: remember it; only broadcast right away if it was still unknown */
+static void batt_first_cb(struct k_work *w) {
+    if ((sent_left == BATT_UNKNOWN && now_left != BATT_UNKNOWN) ||
+        (sent_right == BATT_UNKNOWN && now_right != BATT_UNKNOWN)) {
+        push_batteries();
+    }
+}
+static K_WORK_DEFINE(batt_first_work, batt_first_cb);
+
 static int beacon_listener(const zmk_event_t *eh) {
-    k_work_reschedule(&update_work, K_NO_WAIT);
+    const struct zmk_battery_state_changed *b = as_zmk_battery_state_changed(eh);
+    if (b) {
+        now_left = b->state_of_charge;
+        k_work_submit(&batt_first_work);
+        return ZMK_EV_EVENT_BUBBLE;
+    }
+    const struct zmk_peripheral_battery_state_changed *pb =
+        as_zmk_peripheral_battery_state_changed(eh);
+    if (pb) {
+        if (pb->source == 0) {           /* the right half */
+            now_right = pb->state_of_charge;
+            k_work_submit(&batt_first_work);
+        }
+        return ZMK_EV_EVENT_BUBBLE;
+    }
+    k_work_reschedule(&update_work, K_NO_WAIT);   /* layer changed */
     return ZMK_EV_EVENT_BUBBLE;
 }
 ZMK_LISTENER(layer_beacon, beacon_listener);
 ZMK_SUBSCRIPTION(layer_beacon, zmk_layer_state_changed);
+ZMK_SUBSCRIPTION(layer_beacon, zmk_battery_state_changed);
+ZMK_SUBSCRIPTION(layer_beacon, zmk_peripheral_battery_state_changed);
 
 /* start once Bluetooth is up */
 static int beacon_init(void) {
     k_work_reschedule(&update_work, K_SECONDS(3));
+    k_work_reschedule(&batt_tick_work, K_SECONDS(10));
     return 0;
 }
 SYS_INIT(beacon_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);

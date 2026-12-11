@@ -63,6 +63,11 @@ config ZMK_LAYER_BEACON
     bool "Broadcast the current layer name for the trackball hub screen (keyboard side)"
     select BT_EXT_ADV
 
+config ZMK_LAYER_BEACON_BATT_SEC
+    int "Refresh the battery levels in the broadcast every N seconds"
+    default 900
+    depends on ZMK_LAYER_BEACON
+
 config ZMK_HUB_LAYER_BEACON_RX
     bool "Show the keyboard's broadcast layer on the hub screen (hub side)"
     select BT_OBSERVER
