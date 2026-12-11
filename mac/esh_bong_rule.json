@@ -1,5 +1,5 @@
 {
-  "description": "ESH's Bóng trackball: roll the ball, then F / D / R = left / right / middle click; F16 (ball swipe down) opens Finder",
+  "description": "ESH's Bóng trackball: after rolling the ball, F / D / R on the Cornix = left / right / middle click (never the MacBook keyboard); F16 from the ball opens Finder",
   "manipulators": [
     {
       "type": "basic",
@@ -35,6 +35,14 @@
           "type": "variable_if",
           "name": "esh_ball",
           "value": 1
+        },
+        {
+          "type": "device_unless",
+          "identifiers": [
+            {
+              "is_built_in_keyboard": true
+            }
+          ]
         }
       ],
       "from": {
@@ -58,6 +66,14 @@
           "type": "variable_if",
           "name": "esh_ball",
           "value": 1
+        },
+        {
+          "type": "device_unless",
+          "identifiers": [
+            {
+              "is_built_in_keyboard": true
+            }
+          ]
         }
       ],
       "from": {
@@ -81,6 +97,14 @@
           "type": "variable_if",
           "name": "esh_ball",
           "value": 1
+        },
+        {
+          "type": "device_unless",
+          "identifiers": [
+            {
+              "is_built_in_keyboard": true
+            }
+          ]
         }
       ],
       "from": {
