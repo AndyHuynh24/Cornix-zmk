@@ -1,0 +1,14 @@
+description: Hold a key while relative motion is happening (released hold-ms after motion stops).
+
+compatible: "zmk,input-processor-motion-key"
+
+include: ip_zero_param.yaml
+
+properties:
+  keycode:
+    type: int
+    required: true
+    description: Encoded ZMK keycode, e.g. F20
+  hold-ms:
+    type: int
+    default: 700

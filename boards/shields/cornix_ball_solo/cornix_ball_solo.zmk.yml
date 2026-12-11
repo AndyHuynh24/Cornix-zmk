@@ -1,0 +1,6 @@
+file_format: "1"
+id: cornix_ball_solo
+name: Cornix Ball (standalone mouse)
+type: shield
+url: https://github.com/
+requires: [seeed_xiao]

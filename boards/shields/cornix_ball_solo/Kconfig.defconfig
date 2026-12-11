@@ -1,0 +1,19 @@
+if SHIELD_CORNIX_BALL_SOLO
+
+config ZMK_KEYBOARD_NAME
+    default "ESH's Bóng"
+
+config ZMK_BLE_AUTO_OPEN
+    default y
+
+config USB_DEVICE_PRODUCT
+    default "ESH's Bong"
+
+config ZMK_HUB_STATUS_SCREEN
+    default y
+
+choice ZMK_DISPLAY_STATUS_SCREEN
+    default ZMK_DISPLAY_STATUS_SCREEN_CUSTOM
+endchoice
+
+endif

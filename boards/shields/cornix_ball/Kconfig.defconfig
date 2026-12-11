@@ -1,0 +1,37 @@
+if SHIELD_CORNIX_BALL
+
+config I2C
+    default y
+
+config ZMK_DISPLAY
+    default y
+
+config ZMK_POINTING
+    default y
+
+# --- 128x64 monochrome SSD1306: LVGL must draw 1 bit per pixel ---
+config LV_Z_BITS_PER_PIXEL
+    default 1
+
+choice LV_COLOR_DEPTH
+    default LV_COLOR_DEPTH_1
+endchoice
+
+config LV_Z_VDB_SIZE
+    default 100
+
+config LV_DPI_DEF
+    default 148
+
+# room for all the screen's objects (the 2 KB default is far too small)
+config LV_Z_MEM_POOL_SIZE
+    default 16384
+
+# draw on its own thread so the screen never blocks the trackball / Bluetooth
+choice ZMK_DISPLAY_WORK_QUEUE
+    default ZMK_DISPLAY_WORK_QUEUE_DEDICATED
+endchoice
+
+# LVGL 9 rendering needs more stack than ZMK's 3 KB default
+
+endif

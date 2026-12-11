@@ -1,0 +1,68 @@
+# Cornix Ball firmware extras
+#  - status relay: the Cornix left half sends layer / battery / Bluetooth state to the hub
+#  - hub screen: clean status screen on the hub's OLED (add-on AND standalone mode)
+
+config ZMK_HUB_STATUS
+    bool "Cornix Ball status relay"
+    default y if DT_HAS_ZMK_BEHAVIOR_HUB_STATUS_ENABLED
+
+config ZMK_HUB_STATUS_SENDER
+    bool "Send status to the hub (Cornix left half)"
+    depends on ZMK_HUB_STATUS
+    default y if ZMK_SPLIT_ROLE_CENTRAL
+
+config ZMK_HUB_STATUS_RESEND_SEC
+    int "Resend everything every N seconds (covers the hub reconnecting)"
+    depends on ZMK_HUB_STATUS_SENDER
+    default 10
+
+config ZMK_HUB_STATUS_SCREEN
+    bool "Cornix Ball status screen on the hub"
+    depends on ZMK_DISPLAY && (!ZMK_SPLIT_ROLE_CENTRAL || SHIELD_CORNIX_BALL_BRAIN)
+    select LV_USE_LABEL
+    select LV_USE_ANIMATION
+    select LV_FONT_MONTSERRAT_12
+    select LV_FONT_MONTSERRAT_16
+
+config ZMK_INPUT_PROCESSOR_ACCEL
+    bool "Adaptive pointer acceleration input processor"
+    default y
+    depends on DT_HAS_ZMK_INPUT_PROCESSOR_ACCEL_ENABLED
+
+config ZMK_FORCE_BT_NAME
+    bool "Re-apply this firmware's Bluetooth name over an old saved one"
+    default y
+    depends on BT && BT_DEVICE_NAME_DYNAMIC
+
+config ZMK_BLE_AUTO_OPEN
+    bool "If the remembered computer is away, open a free Bluetooth profile so new devices can pair"
+    default n
+    depends on ZMK_BLE && !ZMK_SPLIT
+
+config ZMK_BLE_AUTO_OPEN_WAIT
+    int "Seconds before switching between the remembered computer and a free profile"
+    default 15
+    depends on ZMK_BLE_AUTO_OPEN
+
+config ZMK_INPUT_PROCESSOR_AXIS_SNAP
+    bool "Axis snap input processor"
+    default y
+    depends on DT_HAS_ZMK_INPUT_PROCESSOR_AXIS_SNAP_ENABLED
+
+config ZMK_INPUT_PROCESSOR_MOTION_KEY
+    bool "Motion key input processor"
+    default y
+    depends on DT_HAS_ZMK_INPUT_PROCESSOR_MOTION_KEY_ENABLED
+
+config ZMK_MOTION_KEY_SEND
+    bool "Send the F20 'ball in use' key to the computer (for Karabiner auto mouse mode)"
+    default y
+    depends on ZMK_INPUT_PROCESSOR_MOTION_KEY
+
+config ZMK_LAYER_BEACON
+    bool "Broadcast the current layer name for the trackball hub screen (keyboard side)"
+    select BT_EXT_ADV
+
+config ZMK_HUB_LAYER_BEACON_RX
+    bool "Show the keyboard's broadcast layer on the hub screen (hub side)"
+    select BT_OBSERVER

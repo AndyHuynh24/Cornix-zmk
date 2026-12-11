@@ -1,0 +1,101 @@
+{
+  "description": "ESH's Bóng: roll the ball, then F = left click, D = right click, R = middle click",
+  "manipulators": [
+    {
+      "type": "basic",
+      "from": {
+        "key_code": "f20",
+        "modifiers": {
+          "optional": [
+            "any"
+          ]
+        }
+      },
+      "to": [
+        {
+          "set_variable": {
+            "name": "esh_ball",
+            "value": 1
+          }
+        }
+      ],
+      "to_after_key_up": [
+        {
+          "set_variable": {
+            "name": "esh_ball",
+            "value": 0
+          }
+        }
+      ]
+    },
+    {
+      "type": "basic",
+      "from": {
+        "key_code": "f",
+        "modifiers": {
+          "optional": [
+            "any"
+          ]
+        }
+      },
+      "to": [
+        {
+          "pointing_button": "button1"
+        }
+      ],
+      "conditions": [
+        {
+          "type": "variable_if",
+          "name": "esh_ball",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "type": "basic",
+      "from": {
+        "key_code": "d",
+        "modifiers": {
+          "optional": [
+            "any"
+          ]
+        }
+      },
+      "to": [
+        {
+          "pointing_button": "button2"
+        }
+      ],
+      "conditions": [
+        {
+          "type": "variable_if",
+          "name": "esh_ball",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "type": "basic",
+      "from": {
+        "key_code": "r",
+        "modifiers": {
+          "optional": [
+            "any"
+          ]
+        }
+      },
+      "to": [
+        {
+          "pointing_button": "button3"
+        }
+      ],
+      "conditions": [
+        {
+          "type": "variable_if",
+          "name": "esh_ball",
+          "value": 1
+        }
+      ]
+    }
+  ]
+}

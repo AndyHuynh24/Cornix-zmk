@@ -1,0 +1,44 @@
+description: |
+  Raw Accel style pointer acceleration for relative X/Y input.
+  Speed v is in sensor counts per ms (Raw Accel units). All tunables are x1000 integers.
+    mode 0 classic     : f = 1 + (rate*max(v-offset,0))^(exponent-1), capped at cap
+    mode 1 natural     : f = 1 + (cap-1) * (1 - exp(-rate*max(v-offset,0)))
+    mode 2 synchronous : f = motivity ^ tanh(gamma * ln(v / sync-speed))   (Raw Accel "Synchronous")
+  Output = input * sens * f(v).
+
+compatible: "zmk,input-processor-accel"
+
+include: ip_zero_param.yaml
+
+properties:
+  mode:
+    type: int
+    default: 2
+  sens:
+    type: int
+    default: 1000
+  sync-speed:
+    type: int
+    default: 1500
+  motivity:
+    type: int
+    default: 3500
+  gamma:
+    type: int
+    default: 1000
+  rate:
+    type: int
+    default: 300
+  exponent:
+    type: int
+    default: 2000
+  offset:
+    type: int
+    default: 0
+  cap:
+    type: int
+    default: 4000
+  smoothing:
+    type: int
+    default: 45
+    description: Percent of each new speed sample mixed into the running speed.

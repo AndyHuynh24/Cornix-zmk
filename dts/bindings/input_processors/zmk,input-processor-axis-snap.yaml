@@ -1,0 +1,15 @@
+description: Lock relative X/Y motion to the dominant axis for each stroke (for scrolling).
+
+compatible: "zmk,input-processor-axis-snap"
+
+include: ip_zero_param.yaml
+
+properties:
+  threshold:
+    type: int
+    default: 6
+    description: Counts to look at before picking the axis
+  idle-ms:
+    type: int
+    default: 200
+    description: Rest time that starts a new stroke

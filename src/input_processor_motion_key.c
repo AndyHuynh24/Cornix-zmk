@@ -1,0 +1,85 @@
+/*
+ * Motion key: while the ball is moving, hold a signal key (F20 by default) and release it
+ * hold-ms after the ball stops. Karabiner on the Mac uses it to know "the ball is in use"
+ * (auto mouse mode: F/D click, S scroll ...). Motion is passed through untouched.
+ */
+#define DT_DRV_COMPAT zmk_input_processor_motion_key
+
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/input/input.h>
+#include <drivers/input_processor.h>
+#include <zmk/events/keycode_state_changed.h>
+
+/* the hub screen pauses its layer listening while the ball moves (keeps the cursor smooth) */
+__weak void hub_ball_active(bool active) {}
+
+struct mk_config {
+    uint32_t keycode;
+    int32_t hold_ms;
+};
+
+struct mk_data {
+    const struct device *dev;
+    bool held;
+    struct k_work press_work;
+    struct k_work_delayable release_work;
+};
+
+static void press_cb(struct k_work *w) {
+    struct mk_data *d = CONTAINER_OF(w, struct mk_data, press_work);
+    const struct mk_config *c = d->dev->config;
+    hub_ball_active(true);
+    if (IS_ENABLED(CONFIG_ZMK_MOTION_KEY_SEND)) {
+        raise_zmk_keycode_state_changed_from_encoded(c->keycode, true, k_uptime_get());
+    }
+}
+
+static void release_cb(struct k_work *w) {
+    struct k_work_delayable *dw = k_work_delayable_from_work(w);
+    struct mk_data *d = CONTAINER_OF(dw, struct mk_data, release_work);
+    const struct mk_config *c = d->dev->config;
+    d->held = false;
+    if (IS_ENABLED(CONFIG_ZMK_MOTION_KEY_SEND)) {
+        raise_zmk_keycode_state_changed_from_encoded(c->keycode, false, k_uptime_get());
+    }
+    hub_ball_active(false);
+}
+
+static int mk_handle_event(const struct device *dev, struct input_event *ev, uint32_t p1,
+                           uint32_t p2, struct zmk_input_processor_state *state) {
+    const struct mk_config *c = dev->config;
+    struct mk_data *d = dev->data;
+
+    if (ev->type != INPUT_EV_REL || ev->value == 0) {
+        return ZMK_INPUT_PROC_CONTINUE;
+    }
+    if (!d->held) {
+        d->held = true;
+        k_work_submit(&d->press_work);
+    }
+    k_work_reschedule(&d->release_work, K_MSEC(c->hold_ms));
+    return ZMK_INPUT_PROC_CONTINUE;
+}
+
+static int mk_init(const struct device *dev) {
+    struct mk_data *d = dev->data;
+    d->dev = dev;
+    k_work_init(&d->press_work, press_cb);
+    k_work_init_delayable(&d->release_work, release_cb);
+    return 0;
+}
+
+static const struct zmk_input_processor_driver_api mk_api = {
+    .handle_event = mk_handle_event,
+};
+
+#define MK_INST(n)                                                                                 \
+    static struct mk_data mk_data_##n;                                                             \
+    static const struct mk_config mk_config_##n = {                                                \
+        .keycode = DT_INST_PROP(n, keycode), .hold_ms = DT_INST_PROP(n, hold_ms),                  \
+    };                                                                                             \
+    DEVICE_DT_INST_DEFINE(n, mk_init, NULL, &mk_data_##n, &mk_config_##n, POST_KERNEL,             \
+                          CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, &mk_api);
+
+DT_INST_FOREACH_STATUS_OKAY(MK_INST)

@@ -1,0 +1,6 @@
+file_format: "1"
+id: cornix_ball_addon
+name: Cornix Ball (add-on to the Cornix)
+type: shield
+url: https://github.com/
+requires: [seeed_xiao]

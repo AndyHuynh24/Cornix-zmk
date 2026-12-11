@@ -1,0 +1,11 @@
+/* Brain mode: the hub is the Cornix main controller. The ball is read right here. */
+/ {
+    chosen {
+        zmk,physical-layout = &layout_50;   /* Cornix 50-key layout (from cornix_dongle_adapter) */
+    };
+
+    ball_listener: ball_listener {
+        compatible = "zmk,input-listener";
+        device = <&trackball>;
+    };
+};

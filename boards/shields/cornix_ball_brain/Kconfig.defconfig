@@ -1,0 +1,21 @@
+# Brain mode: the hub is the Cornix's main controller. Both halves connect to it,
+# the ball is read locally (no extra wireless hop), and it talks to the computer.
+if SHIELD_CORNIX_BALL_BRAIN
+
+config ZMK_KEYBOARD_NAME
+    default "ESH's Bóng"
+
+config USB_DEVICE_PRODUCT
+    default "ESH's Bong"
+
+config ZMK_SPLIT_BLE_CENTRAL_PERIPHERALS
+    default 2
+
+config ZMK_HUB_STATUS_SCREEN
+    default y
+
+choice ZMK_DISPLAY_STATUS_SCREEN
+    default ZMK_DISPLAY_STATUS_SCREEN_CUSTOM
+endchoice
+
+endif

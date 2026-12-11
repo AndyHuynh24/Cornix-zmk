@@ -1,0 +1,6 @@
+/* Added to the Cornix LEFT half: receive the hub's trackball. Without the hub this does nothing. */
+#include "../cornix_ball/cornix_ball_split.dtsi"
+
+&trackball_split_listener {
+    status = "okay";
+};

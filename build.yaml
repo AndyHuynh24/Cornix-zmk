@@ -1,0 +1,48 @@
+# DEFAULT = NO-REFLASH SETUP: keyboard and ball are two separate Bluetooth devices.
+#   hub -> hub_standalone, left -> cornix_left_solo, right -> cornix_right  (+ mac/README.md)
+#   Keyboard works alone any time; ball goes straight to the computer (no lag).
+#
+# Optional brain mode below needs reflashing to switch.
+#
+# BRAIN MODE (smoothest, ball + keyboard):
+#   hub        -> hub_brain        (hub is the main controller, talks to the computer)
+#   left half  -> cornix_left_brain
+#   right half -> cornix_right
+#
+# KEYBOARD-ONLY MODE (no hub):
+#   left half  -> cornix_left_solo (left half is the main controller)
+#   right half -> cornix_right
+#
+# Extra: hub_standalone = hub as a plain Bluetooth mouse on its own.
+---
+include:
+  # --- brain mode ---
+  - board: xiao_ble//zmk
+    shield: cornix_ball cornix_dongle_adapter cornix_ball_brain
+    artifact-name: hub_brain
+  - board: cornix_ph_left//zmk
+    shield: cornix_indicator
+    artifact-name: cornix_left_brain
+
+  # --- keyboard-only mode ---
+  - board: cornix_left//zmk
+    shield: cornix_indicator
+    artifact-name: cornix_left_solo
+
+  # --- both modes ---
+  - board: cornix_right//zmk
+    shield: cornix_indicator
+    artifact-name: cornix_right
+
+  # --- extras ---
+  - board: xiao_ble//zmk
+    shield: cornix_ball cornix_ball_solo
+    artifact-name: hub_standalone
+
+  # --- resets (clear pairings) ---
+  - board: xiao_ble//zmk
+    shield: settings_reset
+    artifact-name: hub_reset
+  - board: cornix_right//zmk
+    shield: settings_reset
+    artifact-name: cornix_reset

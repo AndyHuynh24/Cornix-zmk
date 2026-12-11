@@ -1,0 +1,129 @@
+/*
+ * Cornix Ball hub hardware - Seeed XIAO nRF52840 (shared by the add-on and the standalone build)
+ *
+ * Wiring (perfboard v6p):
+ *   PMW3610  SDIO -> D9 (P1.14)   SCLK   -> D6 (P1.11)
+ *            nCS  -> D3 (P0.29)   MOTION -> D2 (P0.28)   VIN -> 3V3, GND -> GND
+ *   OLED     SCL  -> D7 (P1.12)   SDA    -> D8 (P1.13)   VCC -> 3V3, GND -> GND
+ *   Battery  + -> switch -> BAT+ pad,  - -> GND
+ */
+
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+#include <behaviors.dtsi>
+#include <input/processors.dtsi>
+
+/ {
+    chosen {
+        zephyr,display = &oled;
+    };
+
+};
+
+/* our sensor / screen pins are used by these on the stock XIAO board */
+&uart0 { status = "disabled"; };   /* D6 / D7 */
+&spi2  { status = "disabled"; };   /* D8 / D9 / D10 (we use D8, D9) */
+&i2c0  { status = "disabled"; };   /* same hardware block as spi0 */
+
+&pinctrl {
+    /* PMW3610 is 3-wire SPI: MOSI and MISO share the SDIO pin */
+    spi0_default: spi0_default {
+        group1 {
+            psels = <NRF_PSEL(SPIM_SCK, 1, 11)>,
+                    <NRF_PSEL(SPIM_MOSI, 1, 14)>,
+                    <NRF_PSEL(SPIM_MISO, 1, 14)>;
+        };
+    };
+    spi0_sleep: spi0_sleep {
+        group1 {
+            psels = <NRF_PSEL(SPIM_SCK, 1, 11)>,
+                    <NRF_PSEL(SPIM_MOSI, 1, 14)>,
+                    <NRF_PSEL(SPIM_MISO, 1, 14)>;
+            low-power-enable;
+        };
+    };
+    oled_i2c_default: oled_i2c_default {
+        group1 {
+            psels = <NRF_PSEL(TWIM_SDA, 1, 13)>,
+                    <NRF_PSEL(TWIM_SCL, 1, 12)>;
+            bias-pull-up;   /* extra pull-ups for the jumper wires */
+        };
+    };
+    oled_i2c_sleep: oled_i2c_sleep {
+        group1 {
+            psels = <NRF_PSEL(TWIM_SDA, 1, 13)>,
+                    <NRF_PSEL(TWIM_SCL, 1, 12)>;
+            low-power-enable;
+        };
+    };
+};
+
+&spi0 {
+    status = "okay";
+    compatible = "nordic,nrf-spim";
+    pinctrl-0 = <&spi0_default>;
+    pinctrl-1 = <&spi0_sleep>;
+    pinctrl-names = "default", "sleep";
+    cs-gpios = <&gpio0 29 GPIO_ACTIVE_LOW>;                          /* nCS = D3 */
+
+    trackball: trackball@0 {
+        status = "okay";
+        compatible = "pixart,pmw3610-alt";
+        reg = <0>;
+        spi-max-frequency = <2000000>;
+        irq-gpios = <&gpio0 28 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;   /* MOTION = D2 */
+        cpi = <800>;
+        evt-type = <INPUT_EV_REL>;
+        x-input-code = <INPUT_REL_X>;
+        y-input-code = <INPUT_REL_Y>;
+        /* cursor goes the wrong way? uncomment what you need */
+        /* swap-xy; */
+        /* invert-x; */
+        invert-y;   /* up/down was reversed */
+    };
+};
+
+&i2c1 {
+    status = "okay";
+    compatible = "nordic,nrf-twim";
+    pinctrl-0 = <&oled_i2c_default>;
+    pinctrl-1 = <&oled_i2c_sleep>;
+    pinctrl-names = "default", "sleep";
+    clock-frequency = <I2C_BITRATE_STANDARD>;   /* 100 kHz: cleaner over wires */
+    /* THE noise bug: default 16-byte buffer made every pixel write fail -> screen showed random RAM */
+    zephyr,concat-buf-size = <1040>;
+    zephyr,flash-buf-max-size = <1040>;
+
+    oled: ssd1306@3c {
+        compatible = "solomon,ssd1306fb";
+        reg = <0x3c>;
+        width = <128>;
+        height = <64>;
+        segment-offset = <0>;
+        page-offset = <0>;
+        display-offset = <0>;
+        multiplex-ratio = <63>;
+        /* upright with the module's pins toward the ball. Upside down? delete these two lines */
+        segment-remap;
+        com-invdir;
+        prechargep = <0x22>;
+    };
+};
+
+/* Raw Accel style acceleration (speed in counts/ms like Raw Accel; 800 CPI = ~31 counts per mm of ball).
+ * mode 2 = Synchronous (default): cursor gain goes from 1/motivity (slow) to motivity (fast),
+ *          equal to 1x at sync-speed. gamma = how quickly it switches. All values x1000.
+ * More adaptive -> raise motivity. Speeds up too early/late -> raise/lower sync-speed.
+ * mode 1 = Natural (rate, cap, offset), mode 0 = Classic (rate, exponent, cap, offset). */
+/ {
+    zip_accel: zip_accel {
+        compatible = "zmk,input-processor-accel";
+        #input-processor-cells = <0>;
+        mode = <2>;
+        sens = <500>;           /* 0.5x overall */
+        sync-speed = <2400>;    /* 2.4 counts/ms (~76 mm/s of ball): below this is the slow/precise range */
+        motivity = <1500>;      /* gentle curve: ~0.67x slow ... fast side capped below */
+        gamma = <700>;          /* gentle transition */
+        cap = <1300>;           /* fast side softly limited (x sens = ~0.63x top) */
+        smoothing = <45>;
+    };
+};

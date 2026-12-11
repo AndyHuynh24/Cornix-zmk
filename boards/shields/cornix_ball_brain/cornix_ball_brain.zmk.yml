@@ -1,0 +1,6 @@
+file_format: "1"
+id: cornix_ball_brain
+name: Cornix Ball (hub as Cornix main controller)
+type: shield
+url: https://github.com/
+requires: [seeed_xiao]

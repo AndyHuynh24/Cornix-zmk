@@ -1,0 +1,93 @@
+/*
+ * Standalone hub (ESH's Bóng). Optional buttons on D0 / D1 / D4 (see cornix_ball_solo.overlay).
+ *
+ * The Cornix broadcasts its layer; the hub switches its own layer to match:
+ *   Cornix SCROLL  (thumb + A) -> hub layer 1: ball scrolls (locks to vertical or horizontal)
+ *   Cornix DESKTOP (thumb + G) -> hub layer 2: ball swipes desktops / Mission Control / Finder
+ *   Cornix TABS    (thumb + W) -> hub layer 3: ball swipes tabs
+ */
+#include <behaviors.dtsi>
+#include <input/processors.dtsi>
+#include <mouse-gesture.dtsi>
+#include <dt-bindings/zmk/keys.h>
+#include <dt-bindings/zmk/pointing.h>
+#include <dt-bindings/zmk/outputs.h>
+#include <dt-bindings/zmk/bt.h>
+
+/ {
+    behaviors {
+        /* Cmd+Space, type "finder", Enter */
+        open_finder: open_finder {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            wait-ms = <25>;
+            tap-ms = <25>;
+            bindings
+                = <&macro_tap &kp LG(SPACE)>
+                , <&macro_wait_time 350>
+                , <&macro_tap &kp F &kp I &kp N &kp D &kp E &kp R>
+                , <&macro_wait_time 250>
+                , <&macro_tap &kp RET>
+                ;
+        };
+    };
+
+    zip_axis_snap: zip_axis_snap {
+        compatible = "zmk,input-processor-axis-snap";
+        #input-processor-cells = <0>;
+        threshold = <6>;
+        idle-ms = <200>;
+    };
+
+    zip_desk_gesture: zip_desk_gesture {
+        compatible = "zmk,input-processor-mouse-gesture";
+        #input-processor-cells = <0>;
+        always-active;
+        suppress-movement;
+        enable-eager-mode;
+        stroke-size = <300>;          /* ball travel per swipe; bigger = less sensitive */
+        gesture-cooldown-ms = <450>;
+        desk_right { pattern = <GESTURE_RIGHT>; bindings = <&kp LC(RIGHT)>; };
+        desk_left  { pattern = <GESTURE_LEFT>;  bindings = <&kp LC(LEFT)>;  };
+        desk_up    { pattern = <GESTURE_UP>;    bindings = <&kp LC(UP)>;    };
+        desk_down  { pattern = <GESTURE_DOWN>;  bindings = <&open_finder>;  };
+    };
+
+    zip_tab_gesture: zip_tab_gesture {
+        compatible = "zmk,input-processor-mouse-gesture";
+        #input-processor-cells = <0>;
+        always-active;
+        suppress-movement;
+        enable-eager-mode;
+        stroke-size = <250>;
+        gesture-cooldown-ms = <300>;
+        tab_right { pattern = <GESTURE_RIGHT>; bindings = <&kp LC(TAB)>;      };
+        tab_left  { pattern = <GESTURE_LEFT>;  bindings = <&kp LC(LS(TAB))>;  };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        mouse_layer {
+            display-name = "MOUSE";
+            bindings = <&mkp LCLK &mkp RCLK &mo 1>;
+        };
+
+        /* hold D4 (or Cornix thumb + A): ball scrolls. While holding D4:
+           D0 = switch output USB <-> Bluetooth, D1 = forget Bluetooth pairing (re-pair) */
+        scroll_layer {
+            display-name = "SCROLL";
+            bindings = <&out OUT_TOG &bt BT_CLR &trans>;
+        };
+
+        desktop_layer {
+            display-name = "DESKTOP";
+            bindings = <&trans &trans &trans>;
+        };
+
+        tabs_layer {
+            display-name = "TABS";
+            bindings = <&trans &trans &trans>;
+        };
+    };
+};
