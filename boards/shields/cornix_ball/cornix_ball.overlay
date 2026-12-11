@@ -115,22 +115,16 @@
  * More adaptive -> raise motivity. Speeds up too early/late -> raise/lower sync-speed.
  * mode 1 = Natural (rate, cap, offset), mode 0 = Classic (rate, exponent, cap, offset). */
 / {
-    /* one report per 12 ms over Bluetooth (movement is added up, nothing lost) */
-    zip_throttle: zip_throttle {
-        compatible = "zmk,input-processor-throttle";
-        #input-processor-cells = <0>;
-        interval-ms = <12>;
-    };
-
     zip_accel: zip_accel {
         compatible = "zmk,input-processor-accel";
         #input-processor-cells = <0>;
         mode = <2>;
-        sens = <500>;           /* 0.5x overall */
-        sync-speed = <2400>;    /* 2.4 counts/ms (~76 mm/s of ball): below this is the slow/precise range */
-        motivity = <1500>;      /* gentle curve: ~0.67x slow ... fast side capped below */
-        gamma = <700>;          /* gentle transition */
-        cap = <1300>;           /* fast side softly limited (x sens = ~0.63x top) */
+        /* your tuned values (fix/cornix-board-compat, Dec 7) */
+        sens = <530>;           /* was 480: fast end ~8% faster than originally */
+        sync-speed = <3200>;    /* was 3500: mid range ~3% faster, slow/fast ends unchanged */
+        motivity = <1350>;      /* was 1400: lifts the slow end ~14% vs original, fast end stays +8% */
+        gamma = <1100>;         /* was ~900: sharper switch from slow to fast */
+        cap = <1600>;           /* was ~1500: keeps the flick at 0.63x */
         smoothing = <45>;
     };
 };

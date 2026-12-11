@@ -361,7 +361,8 @@ static int mode_for(const char *name) {
 }
 
 /* listening: nonstop while the ball rests or is in a mode (a layer change is heard within
-   ~20-40 ms); light (15 ms every 100 ms) while the ball moves the cursor */
+   ~20-40 ms); barely (10 ms every 400 ms) while the ball moves the cursor, so the radio
+   stays with the computer */
 static void apply_scan(void);
 
 static void mode_cb(struct k_work *w) {
@@ -429,8 +430,8 @@ static void apply_scan(void) {
     struct bt_le_scan_param p = {
         .type = BT_LE_SCAN_TYPE_PASSIVE,
         .options = BT_LE_SCAN_OPT_NONE,
-        .interval = light ? 0x00A0 : 0x0060,
-        .window = light ? 0x0018 : 0x0060,
+        .interval = light ? 0x0280 : 0x0060,
+        .window = light ? 0x0010 : 0x0060,
     };
     bt_le_scan_stop();
     scan_ok = bt_le_scan_start(&p, scan_cb) == 0;

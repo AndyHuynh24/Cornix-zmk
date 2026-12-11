@@ -32,26 +32,26 @@
     solo_listener {
         compatible = "zmk,input-listener";
         device = <&trackball>;
-        input-processors = <&zip_motion_key &zip_throttle &zip_accel>;
+        input-processors = <&zip_motion_key &zip_accel>;
 
         /* layer 1 = ball scrolls up/down only, layer 4 = sideways only.
            (-1) flips the direction; bigger 2nd number = slower */
         scroller {
             layers = <1>;
-            input-processors = <&zip_motion_key &zip_throttle &zip_vscroll_only &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 24>;
+            input-processors = <&zip_motion_key &zip_vscroll_only &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 24>;
         };
         hscroller {
             layers = <4>;
-            input-processors = <&zip_motion_key &zip_throttle &zip_hscroll_only &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 24>;
+            input-processors = <&zip_motion_key &zip_hscroll_only &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 24>;
         };
         /* layer 2 = desktop swipes, layer 3 = tab swipes (gestures defined in the keymap) */
         desktop_swiper {
             layers = <2>;
-            input-processors = <&zip_motion_key &zip_throttle &zip_accel &zip_desk_gesture>;
+            input-processors = <&zip_motion_key &zip_accel &zip_desk_gesture>;
         };
         tab_swiper {
             layers = <3>;
-            input-processors = <&zip_motion_key &zip_throttle &zip_accel &zip_tab_gesture>;
+            input-processors = <&zip_motion_key &zip_accel &zip_tab_gesture>;
         };
     };
 };

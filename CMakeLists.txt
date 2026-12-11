@@ -16,12 +16,6 @@ if(CONFIG_ZMK_INPUT_PROCESSOR_ACCEL)
   zephyr_library_sources(src/input_processor_accel.c)
 endif()
 
-if(CONFIG_ZMK_INPUT_PROCESSOR_THROTTLE)
-  zephyr_library_named(cornix_throttle)
-  zephyr_library_include_directories(${APPLICATION_SOURCE_DIR}/include)
-  zephyr_library_sources(src/input_processor_throttle.c)
-endif()
-
 if(CONFIG_ZMK_FORCE_BT_NAME)
   zephyr_library_named(cornix_btname)
   zephyr_library_sources(src/bt_name_fix.c)
