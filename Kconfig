@@ -66,3 +66,9 @@ config ZMK_LAYER_BEACON
 config ZMK_HUB_LAYER_BEACON_RX
     bool "Show the keyboard's broadcast layer on the hub screen (hub side)"
     select BT_OBSERVER
+
+# The Cornix board definitions (hitsmaxft/zmk-keyboard-cornix) don't mark their
+# //zmk variant as ZMK-ready, so ZMK's CI fails the build with "Missing ZMK Compat"
+# even though the firmware compiles. Flag them here, the way ZMK's own boards do.
+config ZMK_BOARD_COMPAT
+    default y if BOARD_CORNIX_LEFT || BOARD_CORNIX_PH_LEFT || BOARD_CORNIX_RIGHT
