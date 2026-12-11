@@ -11,7 +11,7 @@
  *   MOUSE (roll the ball with the Karabiner rule): clicks only
  *     F = left click, D = right click, R = middle click
  *   CONTROL (hold LEFT MIDDLE thumb): arrows / Home / End ... plus what the ball does:
- *     hold A + roll = scroll (locks to vertical or horizontal)
+ *     hold A + roll = scroll up/down, hold Q + roll = scroll sideways
  *     hold W + roll = next / previous tab
  *     hold G + roll = right/left desktop, up = Mission Control, down = Finder
  *
@@ -62,6 +62,7 @@
 #define SCROLL 9
 #define TABS   10
 #define DESK   11
+#define HSCRL  12
 
 /* WINDOWS on + a layer that has Cmd on the thumbs -> ~WIN swaps those thumbs to Ctrl */
 / {
@@ -109,9 +110,9 @@
 
         control_layer {
             display-name = "CONTROL";
-            //  hold A = ball scrolls, hold W = tab swipes, hold G = desktop swipes (the hub does these)
+            //  hold A = ball scrolls up/down, hold Q = sideways, hold W = tab swipes, hold G = desktop swipes (the hub does these)
             bindings = <
-&kp ESC    &trans      &mo TABS  &kp UP     &trans     &trans                             &trans     &trans     &trans     &trans     &trans    &trans
+&kp ESC    &mo HSCRL   &mo TABS  &kp UP     &trans     &trans                             &trans     &trans     &trans     &trans     &trans    &trans
 &trans     &mo SCROLL  &kp LEFT  &kp DOWN   &kp RIGHT  &mo DESK                           &trans     &trans     &kp HOME   &kp PG_UP  &kp BSPC  &trans
 &kp LSHFT  &trans  &trans    &trans     &trans     &trans     &trans  &trans          &trans     &kp DEL    &kp END    &kp PG_DN  &trans    &kp RSHFT
 &trans     &trans  &trans    &kp LGUI   &trans     &kp LGUI                           &trans     &kp SPACE  &kp RALT   &trans     &trans    &trans
@@ -203,6 +204,16 @@
 
         desktop_layer {
             display-name = "DESKTOP";
+            bindings = <
+&trans  &trans  &trans  &trans  &trans  &trans                          &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans                          &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans          &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans                          &trans  &trans  &trans  &trans  &trans  &trans
+            >;
+        };
+
+        hscroll_layer {
+            display-name = "HSCROLL";
             bindings = <
 &trans  &trans  &trans  &trans  &trans  &trans                          &trans  &trans  &trans  &trans  &trans  &trans
 &trans  &trans  &trans  &trans  &trans  &trans                          &trans  &trans  &trans  &trans  &trans  &trans

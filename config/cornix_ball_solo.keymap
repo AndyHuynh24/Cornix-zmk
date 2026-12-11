@@ -2,7 +2,8 @@
  * Standalone hub (ESH's Bóng). Optional buttons on D0 / D1 / D4 (see cornix_ball_solo.overlay).
  *
  * The Cornix broadcasts its layer; the hub switches its own layer to match:
- *   Cornix SCROLL  (thumb + A) -> hub layer 1: ball scrolls (locks to vertical or horizontal)
+ *   Cornix SCROLL  (thumb + A) -> hub layer 1: ball scrolls up/down only
+ *   Cornix HSCROLL (thumb + Q) -> hub layer 4: ball scrolls sideways only
  *   Cornix DESKTOP (thumb + G) -> hub layer 2: ball swipes desktops / Mission Control / Finder
  *   Cornix TABS    (thumb + W) -> hub layer 3: ball swipes tabs
  */
@@ -32,11 +33,16 @@
         };
     };
 
-    zip_axis_snap: zip_axis_snap {
+    zip_vscroll_only: zip_vscroll_only {
         compatible = "zmk,input-processor-axis-snap";
         #input-processor-cells = <0>;
-        threshold = <6>;
-        idle-ms = <200>;
+        axis = <1>;
+    };
+
+    zip_hscroll_only: zip_hscroll_only {
+        compatible = "zmk,input-processor-axis-snap";
+        #input-processor-cells = <0>;
+        axis = <2>;
     };
 
     zip_desk_gesture: zip_desk_gesture {
@@ -87,6 +93,11 @@
 
         tabs_layer {
             display-name = "TABS";
+            bindings = <&trans &trans &trans>;
+        };
+
+        hscroll_layer {
+            display-name = "HSCROLL";
             bindings = <&trans &trans &trans>;
         };
     };

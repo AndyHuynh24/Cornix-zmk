@@ -12,7 +12,7 @@ Without Karabiner use hub_standalone_no_auto_mouse.uf2 instead.
 F = left click, D = right click, R = middle click
 
 ## Ball modes (hold LEFT MIDDLE thumb = CONTROL)
-hold A + roll = scroll | hold W + roll = tabs | hold G + roll = desktops (up = Mission Control, down = Finder)
+hold A + roll = scroll up/down | hold Q + roll = scroll sideways | hold W + roll = tabs | hold G + roll = desktops (up = Mission Control, down = Finder)
 
 ## Mac / Windows
 Mac is the default. SETTING (hold left inner thumb) + V toggles WINDOWS:

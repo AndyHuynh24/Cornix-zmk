@@ -340,7 +340,7 @@ static int64_t remote_seen = -100000;
 static int64_t kb_seen = -1000000;
 static bool ball_moving;
 
-/* hub mode follows the Cornix layer: 0 = normal, 1 = SCROLL, 2 = DESKTOP, 3 = TABS
+/* hub mode follows the Cornix layer: 0 = normal, 1 = SCROLL, 2 = DESKTOP, 3 = TABS, 4 = HSCROLL
    (= the hub's own keymap layers 1..3, whose listener overrides do the scrolling / swiping) */
 static int mode, want_mode;
 
@@ -356,6 +356,7 @@ static int mode_for(const char *name) {
     if (!strcmp(name, "SCROLL")) return 1;
     if (!strcmp(name, "DESKTOP")) return 2;
     if (!strcmp(name, "TABS")) return 3;
+    if (!strcmp(name, "HSCROLL")) return 4;
     return 0;
 }
 

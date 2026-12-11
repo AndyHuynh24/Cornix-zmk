@@ -34,11 +34,15 @@
         device = <&trackball>;
         input-processors = <&zip_accel &zip_motion_key>;
 
-        /* layer 1 = ball scrolls (locks to the axis you start on).
+        /* layer 1 = ball scrolls up/down only, layer 4 = sideways only.
            (-1) flips the direction; bigger 2nd number = slower */
         scroller {
             layers = <1>;
-            input-processors = <&zip_motion_key &zip_axis_snap &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 24>;
+            input-processors = <&zip_motion_key &zip_vscroll_only &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 24>;
+        };
+        hscroller {
+            layers = <4>;
+            input-processors = <&zip_motion_key &zip_hscroll_only &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 24>;
         };
         /* layer 2 = desktop swipes, layer 3 = tab swipes (gestures defined in the keymap) */
         desktop_swiper {

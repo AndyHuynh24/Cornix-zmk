@@ -13,3 +13,7 @@ properties:
     type: int
     default: 200
     description: Rest time that starts a new stroke
+  axis:
+    type: int
+    default: 0
+    description: 0 = pick the stronger axis per stroke, 1 = vertical only, 2 = horizontal only
