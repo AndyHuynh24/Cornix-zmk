@@ -164,17 +164,24 @@ static void make_battery(lv_obj_t *parent, int i, const char *name, int x0, int 
     bar_fill[i] = box(parent, x0, BAR_Y, 0, BAR_H, true, 0);        /* fill */
 }
 
+/* only touch the screen when a value really changed (every change = a full I2C refresh) */
+static int shown_batt[3] = {-2, -2, -2};
+
 static void set_battery(int i, int pct) {
     if (!bar_fill[i]) {
         return;
     }
+    if (pct > 100) {
+        pct = 100;
+    }
+    if (pct == shown_batt[i]) {
+        return;
+    }
+    shown_batt[i] = pct;
     if (pct < 0) {
         lv_obj_set_width(bar_fill[i], 0);
         lv_label_set_text(bar_val[i], "--");
         return;
-    }
-    if (pct > 100) {
-        pct = 100;
     }
     int w = (bar_w[i] * pct) / 100;
     if (pct > 0 && w < 4) {
@@ -202,12 +209,20 @@ static void redraw(void) {
         set_layer_text(st.layer);
     }
 
-    if (st.bt_profile < 0) {
-        lv_label_set_text(lbl_bt, "BT");
-    } else {
-        lv_label_set_text_fmt(lbl_bt, "BT%d", st.bt_profile + 1);
+    static int shown_profile = -2;
+    static int shown_conn = -1;
+    if (st.bt_profile != shown_profile) {
+        shown_profile = st.bt_profile;
+        if (st.bt_profile < 0) {
+            lv_label_set_text(lbl_bt, "BT");
+        } else {
+            lv_label_set_text_fmt(lbl_bt, "BT%d", st.bt_profile + 1);
+        }
     }
-    lv_obj_set_style_bg_opa(bt_dot, st.bt_connected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    if ((int)st.bt_connected != shown_conn) {
+        shown_conn = st.bt_connected;
+        lv_obj_set_style_bg_opa(bt_dot, st.bt_connected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    }
 
 #if HUB_BRAIN
     set_battery(0, src_batt[left_src]);
