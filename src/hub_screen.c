@@ -338,13 +338,14 @@ void hub_screen_on_message(uint32_t p1, uint32_t p2) {
 #define KB_GONE_MS 120000      /* batteries: hide them after 2 min without a broadcast */
 static int64_t remote_seen = -100000;
 static int64_t kb_seen = -1000000;
+static bool ball_moving;
 
 /* hub mode follows the Cornix layer: 0 = normal, 1 = SCROLL, 2 = DESKTOP, 3 = TABS, 4 = HSCROLL
    (= the hub's own keymap layers 1..3, whose listener overrides do the scrolling / swiping) */
 static int mode, want_mode;
 
 static bool remote_fresh(void) {
-    return k_uptime_get() - remote_seen < REMOTE_FRESH_MS;
+    return ball_moving || k_uptime_get() - remote_seen < REMOTE_FRESH_MS;
 }
 
 static bool kb_around(void) {
@@ -359,6 +360,18 @@ static int mode_for(const char *name) {
     return 0;
 }
 
+/* Listening for the keyboard's broadcast:
+ *   ball resting, or in SCROLL / TABS / DESKTOP / HSCROLL -> nonstop (a layer change is heard
+ *                                                           within ~20-40 ms)
+ *   ball moving the cursor                                 -> OFF: the radio only talks to the
+ *                                                           computer, like the old smooth firmware
+ * The start/stop runs on its own little thread so it never delays a sensor reading. */
+static void apply_scan(void);
+static void scan_light_cb(struct k_work *w);
+static K_WORK_DEFINE(scan_light_work, scan_light_cb);
+static struct k_work_q scan_q;
+static K_THREAD_STACK_DEFINE(scan_q_stack, 1024);
+
 static void mode_cb(struct k_work *w) {
     if (want_mode != mode) {
         if (mode) {
@@ -368,6 +381,7 @@ static void mode_cb(struct k_work *w) {
         if (mode) {
             zmk_keymap_layer_activate(zmk_keymap_layer_index_to_id(mode), false);
         }
+        k_work_submit_to_queue(&scan_q, &scan_light_work);
     }
 }
 static K_WORK_DEFINE(mode_work, mode_cb);
@@ -417,22 +431,40 @@ static void scan_cb(const bt_addr_le_t *addr, int8_t rssi, uint8_t type, struct 
     }
 }
 
-/* Listen nonstop, set up once and never touched again. Continuous + CONFIG_BT_CTLR_SCAN_UNRESERVED
-   (cornix_ball_solo.conf): the listening never reserves the radio, so the connection to the
-   computer always goes first, and a layer change is still heard within ~20-40 ms. */
-static void scan_start_cb(struct k_work *w) {
+static bool scan_ok;
+static void apply_scan(void) {
+    bt_le_scan_stop();
+    if (ball_moving && mode == 0) {
+        scan_ok = true;   /* moving the cursor: stay quiet */
+        return;
+    }
     struct bt_le_scan_param p = {
         .type = BT_LE_SCAN_TYPE_PASSIVE,
         .options = BT_LE_SCAN_OPT_NONE,
         .interval = 0x0060,
         .window = 0x0060,
     };
-    if (bt_le_scan_start(&p, scan_cb) != 0) {
+    scan_ok = bt_le_scan_start(&p, scan_cb) == 0;
+}
+
+static void scan_start_cb(struct k_work *w) {
+    apply_scan();
+    if (!scan_ok) {
         /* Bluetooth not ready yet: try again */
-        k_work_schedule((struct k_work_delayable *)w, K_SECONDS(2));
+        k_work_schedule_for_queue(&scan_q, (struct k_work_delayable *)w, K_SECONDS(2));
     }
 }
 static K_WORK_DELAYABLE_DEFINE(scan_start_work, scan_start_cb);
+
+static void scan_light_cb(struct k_work *w) { apply_scan(); }
+
+void hub_ball_active(bool active) {
+    ball_moving = active;
+    if (!active && remote_layer[0]) {
+        remote_seen = k_uptime_get();   /* grace period while we catch the next broadcast */
+    }
+    k_work_submit_to_queue(&scan_q, &scan_light_work);
+}
 
 /* keyboard went quiet: drop any mode, fall back to the hub's own layer name */
 static void stale_cb(struct k_work *w) {
@@ -446,7 +478,9 @@ static void stale_cb(struct k_work *w) {
 static K_WORK_DELAYABLE_DEFINE(stale_work, stale_cb);
 
 static int beacon_rx_init(void) {
-    k_work_schedule(&scan_start_work, K_SECONDS(3));
+    k_work_queue_start(&scan_q, scan_q_stack, K_THREAD_STACK_SIZEOF(scan_q_stack),
+                       K_LOWEST_APPLICATION_THREAD_PRIO, NULL);
+    k_work_schedule_for_queue(&scan_q, &scan_start_work, K_SECONDS(3));
     k_work_schedule(&stale_work, K_SECONDS(5));
     return 0;
 }
