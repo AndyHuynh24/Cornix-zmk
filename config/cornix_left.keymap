@@ -17,8 +17,8 @@
  * Knobs: left = volume, right = scroll up/down (hold CONTROL: sideways)
  *
  * Mac is the default (BASE). Bottom row, left to right:
- *   small keys: Control, Option, Control | thumbs: Cmd, CONTROL layer, SETTING (tap = Option)
- *   thumbs: NUMPAD, Space/NUMBER, Option | small keys: Control
+ *   small keys: Cmd, Option, Control | thumbs: Cmd, CONTROL layer, SETTING (tap = Option)
+ *   thumbs: NUMPAD, Space/NUMBER, Control | small keys: Option
  * WINDOWS (SETTING + V to toggle) swaps the modifiers: Cmd -> Ctrl, Option -> Alt,
  *   Control -> Win. CONTROL / NUMBER / NUMPAD / SETTING get the same swap through the
  *   hidden "~WIN" layer.
@@ -87,7 +87,7 @@
 &kp TAB    &kp Q   &kp W   &kp E      &kp R      &kp T                                &kp Y      &kp U          &kp I      &kp O    &kp P     &kp MINUS
 &kp CAPS   &kp A   &kp S   &kp D      &kp F      &kp G                                &kp H      &kp J          &kp K      &kp L    &kp SEMI  &kp RET
 &kp LSHFT  &kp Z   &kp X   &kp C      &kp V      &kp B         &kp CAPS  &kp K_MUTE   &kp N      &kp M          &kp COMMA  &kp DOT  &kp FSLH  &kp RSHIFT
-&kp LCTRL  &kp LALT  &kp LCTRL  &kp LCMD  &mo CTROL  &lt SETTG LALT                 &mo NUMPD  &lt NUMBR SPACE &kp RALT  &kp RCTRL  &trans  &trans
+&kp LCMD  &kp LALT  &kp LCTRL  &kp LCMD  &mo CTROL  &lt SETTG LALT                 &mo NUMPD  &lt NUMBR SPACE &kp RCTRL  &kp RALT  &trans  &trans
             >;
             sensor-bindings =
                 <&inc_dec_kp C_VOLUME_UP C_VOLUME_DOWN>,
