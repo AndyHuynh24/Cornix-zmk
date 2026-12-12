@@ -3,7 +3,7 @@
  *
  * The Cornix broadcasts its layer; the hub switches its own layer to match:
  *   Cornix SCROLL  (thumb + A) -> hub layer 1: ball scrolls up/down or sideways,
- *                                   whichever way it rolls more (straighter = faster)
+ *                                   whichever way it rolls more
  *   Cornix HSCROLL (thumb + Q) -> hub layer 4: ball scrolls sideways only
  *   Cornix DESKTOP (thumb + G) -> hub layer 2: ball swipes desktops / Mission Control / Finder
  *   Cornix TABS    (thumb + W) -> hub layer 3: ball swipes tabs
@@ -24,8 +24,8 @@
         compatible = "zmk,input-processor-axis-snap";
         #input-processor-cells = <0>;
         axis = <0>;
-        smooth-travel = <50>;     /* ball travel the direction is averaged over (~1.6 mm); bigger = steadier */
-        switch-percent = <140>;   /* bigger = harder to change direction in the middle of a roll */
+        smooth-travel = <40>;     /* ball travel the direction is averaged over (~1.3 mm); bigger = steadier */
+        switch-percent = <130>;   /* bigger = harder to change direction in the middle of a roll */
         idle-ms = <200>;          /* after this rest the next roll picks its direction fresh */
     };
 

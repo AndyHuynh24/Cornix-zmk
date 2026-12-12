@@ -8,14 +8,14 @@ properties:
   axis:
     type: int
     default: 0
-    description: 0 = merged (main direction, speed follows the angle), 1 = vertical only, 2 = horizontal only
+    description: 0 = merged (the main direction of the roll), 1 = vertical only, 2 = horizontal only
   smooth-travel:
     type: int
-    default: 50
+    default: 40
     description: Counts of travel the direction is averaged over (merged mode)
   switch-percent:
     type: int
-    default: 140
+    default: 130
     description: How much stronger the other axis must be to take over mid-roll (merged mode)
   idle-ms:
     type: int

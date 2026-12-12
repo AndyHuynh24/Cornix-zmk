@@ -3,10 +3,9 @@
  *
  * axis = 0 (merged): one scroll mode for both directions. The roll's main direction picks the
  *   axis (more up/down -> vertical, more sideways -> horizontal), the other axis is dropped.
- *   Speed follows the angle: the travel along the axis is also multiplied by cos(angle), so a
- *   straight roll = 100 %, 30 degrees off = 75 %, 45 degrees off = 50 % of the ball's travel.
- *   The angle is averaged over the last smooth-travel counts, and the axis only changes when the
- *   other one is clearly stronger (switch-percent), so a wobbly roll does not flicker.
+ *   The travel along that axis passes through unchanged and at once, exactly like axis = 1 / 2.
+ *   The direction is averaged over the last smooth-travel counts, and the axis only changes when
+ *   the other one is clearly stronger (switch-percent), so a wobbly roll does not flicker.
  * axis = 1 / 2: always vertical only / horizontal only.
  *
  * The sensor sends X then Y, the last one with sync = true. X is held back until the sync event,
@@ -31,7 +30,6 @@ struct snap_data {
     int64_t last;
     int32_t dx, dy;   /* this report, until sync */
     float fx, fy;     /* averaged direction */
-    float rem;        /* fraction of a count left over */
     int lock;
 };
 
@@ -43,28 +41,14 @@ static int32_t merge_axes(const struct snap_config *c, struct snap_data *d, int3
 
     float ax = fabsf(d->fx), ay = fabsf(d->fy);
     float need = c->switch_percent / 100.0f;
-    int lock = d->lock;
-    if (lock == LOCK_NONE) {
-        lock = (ay >= ax) ? LOCK_Y : LOCK_X;
-    } else if (lock == LOCK_Y && ax > ay * need) {
-        lock = LOCK_X;
-    } else if (lock == LOCK_X && ay > ax * need) {
-        lock = LOCK_Y;
+    if (d->lock == LOCK_NONE) {
+        d->lock = (ay >= ax) ? LOCK_Y : LOCK_X;
+    } else if (d->lock == LOCK_Y && ax > ay * need) {
+        d->lock = LOCK_X;
+    } else if (d->lock == LOCK_X && ay > ax * need) {
+        d->lock = LOCK_Y;
     }
-    if (lock != d->lock) {
-        d->lock = lock;
-        d->rem = 0.0f;
-    }
-
-    float len = sqrtf(ax * ax + ay * ay);
-    if (len <= 0.0f) {
-        return 0;
-    }
-    float gain = ((lock == LOCK_Y) ? ay : ax) / len;   /* cos(angle to the axis) */
-    float out = ((lock == LOCK_Y) ? dy : dx) * gain + d->rem;
-    int32_t whole = (int32_t)out;
-    d->rem = out - whole;
-    return whole;
+    return (d->lock == LOCK_Y) ? dy : dx;
 }
 
 static int snap_handle_event(const struct device *dev, struct input_event *ev, uint32_t p1,
@@ -88,7 +72,7 @@ static int snap_handle_event(const struct device *dev, struct input_event *ev, u
     if (now - d->last > c->idle_ms) {
         /* new roll: forget the old direction */
         d->lock = LOCK_NONE;
-        d->fx = d->fy = d->rem = 0.0f;
+        d->fx = d->fy = 0.0f;
         d->dx = d->dy = 0;
     }
     d->last = now;

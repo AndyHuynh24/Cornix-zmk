@@ -394,8 +394,14 @@ static int mode_for(const char *name) {
 }
 
 /* Listening for the keyboard's broadcast:
- *   ball resting, or in SCROLL / TABS / DESKTOP / HSCROLL -> nonstop (a layer change is heard
+ *   ball resting                                           -> nonstop (a layer change is heard
  *                                                           within ~20-40 ms)
+ *   ball rolling in SCROLL / TABS / DESKTOP / HSCROLL      -> 15 ms out of every 40 ms: enough to
+ *                                                           hear the key being released (mostly
+ *                                                           within 0.1 s; 30 ms steps would fall
+ *                                                           in step with the broadcast and miss it)
+ *                                                           and the rest of the time is free for
+ *                                                           the computer, so scrolling is smooth
  *   ball moving the cursor                                 -> OFF: the radio only talks to the
  *                                                           computer, like the old smooth firmware
  * The start/stop runs on its own little thread so it never delays a sensor reading. */
@@ -477,6 +483,10 @@ static void apply_scan(void) {
         .interval = 0x0060,
         .window = 0x0060,
     };
+    if (ball_moving) {
+        p.interval = 0x0040;   /* 40 ms */
+        p.window = 0x0018;     /* 15 ms */
+    }
     scan_ok = bt_le_scan_start(&p, scan_cb) == 0;
 }
 

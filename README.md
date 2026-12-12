@@ -25,7 +25,7 @@ Mac is the default; SETTING (hold left inner thumb) + V toggles WINDOWS (Cmd -> 
 
 | Hold | Then | Ball does |
 |---|---|---|
-| left middle thumb (CONTROL) | + A | scroll up / down or sideways, whichever way you roll more (straight = full speed, diagonal = slower) |
+| left middle thumb (CONTROL) | + A | scroll up / down or sideways, whichever way you roll more |
 | left middle thumb (CONTROL) | + Q | scroll sideways only |
 | left middle thumb (CONTROL) | + W | next / previous tab |
 | left middle thumb (CONTROL) | + G | desktops: left/right, up = Mission Control, down = Finder |
