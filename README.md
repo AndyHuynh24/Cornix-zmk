@@ -32,6 +32,8 @@ Mac is the default; SETTING (hold left inner thumb) + V toggles WINDOWS (Cmd -> 
 
 Clicks after rolling the ball (F / D / R) need the Karabiner rule in mac/.
 
+Knobs: left = volume, right = scroll up / down (hold CONTROL: sideways).
+
 ## Tuning (hub)
 - Cursor speed / acceleration: `cpi` and `zip_accel` in boards/shields/cornix_ball/cornix_ball.overlay
 - Wrong direction: `invert-x;` / `invert-y;` / `swap-xy;` there
