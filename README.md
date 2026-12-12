@@ -44,6 +44,7 @@ Knobs: left = volume, right = scroll up / down (hold CONTROL: sideways).
   (lower = smoother cursor but slower switching, 0 = off)
 - Tab / desktop swipes too touchy: raise `stroke-size` in config/cornix_ball_solo.keymap
 - Battery refresh on the hub screen: `CONFIG_ZMK_LAYER_BEACON_BATT_SEC` in config/cornix_left.conf
+- Screen brightness: `CONFIG_SSD1306_DEFAULT_CONTRAST` (0-255) in boards/shields/cornix_ball/cornix_ball.conf
 - Screen upside down: delete `segment-remap;` and `com-invdir;`
 
 ## Hub screen
