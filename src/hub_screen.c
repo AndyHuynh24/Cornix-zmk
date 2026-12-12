@@ -402,9 +402,14 @@ static int mode_for(const char *name) {
  *                                                           in step with the broadcast and miss it)
  *                                                           and the rest of the time is free for
  *                                                           the computer, so scrolling is smooth
- *   ball moving the cursor                                 -> OFF: the radio only talks to the
- *                                                           computer, like the old smooth firmware
+ *   ball moving the cursor                                 -> CURSOR_LISTEN_MS out of every 40 ms,
+ *                                                           so CONTROL + A / Q / W / G also works
+ *                                                           in the middle of a movement (heard in
+ *                                                           ~60 ms, 95 % within ~0.25 s)
+ * CURSOR_LISTEN_MS: lower = smoother cursor but slower mid-move switching; 0 = do not listen
+ * while the cursor moves (smoothest; modes then only start after the ball rests 0.5 s).
  * The start/stop runs on its own little thread so it never delays a sensor reading. */
+#define CURSOR_LISTEN_MS 10
 static void apply_scan(void);
 static void scan_light_cb(struct k_work *w);
 static K_WORK_DEFINE(scan_light_work, scan_light_cb);
@@ -473,7 +478,7 @@ static void scan_cb(const bt_addr_le_t *addr, int8_t rssi, uint8_t type, struct 
 static bool scan_ok;
 static void apply_scan(void) {
     bt_le_scan_stop();
-    if (ball_moving && mode == 0) {
+    if (ball_moving && mode == 0 && CURSOR_LISTEN_MS == 0) {
         scan_ok = true;   /* moving the cursor: stay quiet */
         return;
     }
@@ -485,7 +490,7 @@ static void apply_scan(void) {
     };
     if (ball_moving) {
         p.interval = 0x0040;   /* 40 ms */
-        p.window = 0x0018;     /* 15 ms */
+        p.window = mode ? 0x0018 /* 15 ms */ : BT_GAP_MS_TO_SCAN_WINDOW(CURSOR_LISTEN_MS);
     }
     scan_ok = bt_le_scan_start(&p, scan_cb) == 0;
 }

@@ -11,7 +11,7 @@
 #include <drivers/input_processor.h>
 #include <zmk/events/keycode_state_changed.h>
 
-/* the hub screen pauses its layer listening while the ball moves (keeps the cursor smooth) */
+/* the hub screen cuts its layer listening to short bursts while the ball moves (keeps the cursor smooth) */
 __weak void hub_ball_active(bool active) {}
 
 struct mk_config {
