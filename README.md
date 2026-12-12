@@ -25,8 +25,8 @@ Mac is the default; SETTING (hold left inner thumb) + V toggles WINDOWS (Cmd -> 
 
 | Hold | Then | Ball does |
 |---|---|---|
-| left middle thumb (CONTROL) | + A | scroll up / down |
-| left middle thumb (CONTROL) | + Q | scroll sideways |
+| left middle thumb (CONTROL) | + A | scroll up / down or sideways, whichever way you roll more (straight = full speed, diagonal = slower) |
+| left middle thumb (CONTROL) | + Q | scroll sideways only |
 | left middle thumb (CONTROL) | + W | next / previous tab |
 | left middle thumb (CONTROL) | + G | desktops: left/right, up = Mission Control, down = Finder |
 
@@ -39,6 +39,7 @@ Knobs: left = volume, right = scroll up / down (hold CONTROL: sideways).
 - Wrong direction: `invert-x;` / `invert-y;` / `swap-xy;` there
 - Scroll speed: `&zip_scroll_scaler (-1) 60` in boards/shields/cornix_ball_solo/cornix_ball_solo.overlay
   (bigger 2nd number = slower, (-1) flips the direction)
+- Scroll direction changes too easily / too hard mid-roll: `switch-percent` in config/cornix_ball_solo.keymap
 - Tab / desktop swipes too touchy: raise `stroke-size` in config/cornix_ball_solo.keymap
 - Battery refresh on the hub screen: `CONFIG_ZMK_LAYER_BEACON_BATT_SEC` in config/cornix_left.conf
 - Screen upside down: delete `segment-remap;` and `com-invdir;`

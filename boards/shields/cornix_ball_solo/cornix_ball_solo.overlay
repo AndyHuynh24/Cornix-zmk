@@ -34,11 +34,11 @@
         device = <&trackball>;
         input-processors = <&zip_motion_key &zip_accel>;
 
-        /* layer 1 = ball scrolls up/down only, layer 4 = sideways only.
+        /* layer 1 = ball scrolls up/down or sideways (main direction of the roll), layer 4 = sideways only.
            (-1) flips the direction; bigger 2nd number = slower */
         scroller {
             layers = <1>;
-            input-processors = <&zip_motion_key &zip_vscroll_only &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 60>;
+            input-processors = <&zip_motion_key &zip_scroll_merged &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 60>;
         };
         hscroller {
             layers = <4>;
