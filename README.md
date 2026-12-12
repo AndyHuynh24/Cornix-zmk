@@ -35,7 +35,7 @@ Clicks after rolling the ball (F / D / R) need the Karabiner rule in mac/.
 ## Tuning (hub)
 - Cursor speed / acceleration: `cpi` and `zip_accel` in boards/shields/cornix_ball/cornix_ball.overlay
 - Wrong direction: `invert-x;` / `invert-y;` / `swap-xy;` there
-- Scroll speed: `&zip_scroll_scaler (-1) 36` in boards/shields/cornix_ball_solo/cornix_ball_solo.overlay
+- Scroll speed: `&zip_scroll_scaler (-1) 60` in boards/shields/cornix_ball_solo/cornix_ball_solo.overlay
   (bigger 2nd number = slower, (-1) flips the direction)
 - Tab / desktop swipes too touchy: raise `stroke-size` in config/cornix_ball_solo.keymap
 - Battery refresh on the hub screen: `CONFIG_ZMK_LAYER_BEACON_BATT_SEC` in config/cornix_left.conf
