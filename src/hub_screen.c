@@ -20,6 +20,7 @@
 #include <stdio.h>
 #include <lvgl.h>
 #include <zephyr/devicetree.h>
+#include <zephyr/drivers/display.h>
 
 #include <zmk/display.h>
 #include <zmk/battery.h>
@@ -246,6 +247,37 @@ static void request_redraw(void) {
     }
 }
 
+/* ---------------- screen rest ----------------
+ * Only the screen turns off, SCREEN_OFF_MS after the ball stops. ZMK's own idle state is not used
+ * (it also takes the sensor out of its always-awake mode -> slow first roll).
+ * Everything here runs on the display thread. */
+#define SCREEN_OFF_MS 30000
+static const struct device *oled = DEVICE_DT_GET(DT_CHOSEN(zephyr_display));
+static bool screen_off;
+
+static void screen_off_cb(struct k_work *w) {
+    if (zmk_display_is_initialized() && !screen_off) {
+        screen_off = display_blanking_on(oled) == 0;
+    }
+}
+static K_WORK_DELAYABLE_DEFINE(screen_off_work, screen_off_cb);
+
+static void screen_on_cb(struct k_work *w) {
+    if (screen_off) {
+        screen_off = display_blanking_off(oled) != 0;
+    }
+}
+static K_WORK_DEFINE(screen_on_work, screen_on_cb);
+
+static void screen_ball_active(bool active) {
+    if (active) {
+        k_work_cancel_delayable(&screen_off_work);
+        k_work_submit_to_queue(zmk_display_work_q(), &screen_on_work);
+    } else {
+        k_work_reschedule_for_queue(zmk_display_work_q(), &screen_off_work, K_MSEC(SCREEN_OFF_MS));
+    }
+}
+
 lv_obj_t *zmk_display_status_screen(void) {
     lv_obj_t *screen = lv_obj_create(NULL);
 
@@ -299,6 +331,7 @@ lv_obj_t *zmk_display_status_screen(void) {
     read_own_bt();
 #endif
     redraw();
+    screen_ball_active(false);   /* start the screen-off countdown */
     return screen;
 }
 
@@ -460,6 +493,7 @@ static void scan_light_cb(struct k_work *w) { apply_scan(); }
 
 void hub_ball_active(bool active) {
     ball_moving = active;
+    screen_ball_active(active);
     if (!active && remote_layer[0]) {
         remote_seen = k_uptime_get();   /* grace period while we catch the next broadcast */
     }

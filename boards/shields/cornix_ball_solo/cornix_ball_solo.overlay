@@ -21,12 +21,12 @@
                       <&gpio0 4 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;   /* D4 */
     };
 
-    /* holds F20 while the ball moves (+1.5 s) -> Karabiner turns D/F/S/A/G into mouse keys */
+    /* holds F20 while the ball moves (+0.7 s) -> Karabiner turns F/D/R into mouse keys */
     zip_motion_key: zip_motion_key {
         compatible = "zmk,input-processor-motion-key";
         #input-processor-cells = <0>;
         keycode = <F20>;
-        hold-ms = <1500>;
+        hold-ms = <700>;
     };
 
     solo_listener {
