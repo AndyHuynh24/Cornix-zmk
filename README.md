@@ -37,8 +37,8 @@ Knobs: left = volume, right = scroll up / down (hold CONTROL: sideways).
 ## Tuning (hub)
 - Cursor speed / acceleration: `cpi` and `zip_accel` in boards/shields/cornix_ball/cornix_ball.overlay
 - Wrong direction: `invert-x;` / `invert-y;` / `swap-xy;` there
-- Scroll speed: `&zip_scroll_scaler (-1) 60` in boards/shields/cornix_ball_solo/cornix_ball_solo.overlay
-  (bigger 2nd number = slower, (-1) flips the direction)
+- Scroll speed: `&zip_scroll_scaler 1 60` in boards/shields/cornix_ball_solo/cornix_ball_solo.overlay
+  (bigger 2nd number = slower; 1st number 1 or (-1) = direction)
 - Scroll direction changes too easily / too hard mid-roll: `switch-percent` in config/cornix_ball_solo.keymap
 - Tab / desktop swipes too touchy: raise `stroke-size` in config/cornix_ball_solo.keymap
 - Battery refresh on the hub screen: `CONFIG_ZMK_LAYER_BEACON_BATT_SEC` in config/cornix_left.conf
