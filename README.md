@@ -32,7 +32,9 @@ Mac is the default; SETTING (hold left inner thumb) + V toggles WINDOWS (Cmd -> 
 
 Clicks after rolling the ball (F / D / R) need the Karabiner rule in mac/.
 
-Knobs: left = volume, right = scroll up / down (hold CONTROL: sideways).
+Knobs: left = trackball sensitivity, right = volume (press = mute; hold CONTROL: sideways scroll).
+The sensitivity goes from 400 to 1600 CPI in steps of 50 (800 = the tuned speed), changes the cursor and
+scrolling but not the swipes, and shows large on the ball's screen while you turn. Limits: src/ball_cpi.h.
 
 ## Tuning (hub)
 - Cursor speed / acceleration: `cpi` and `zip_accel` in boards/shields/cornix_ball/cornix_ball.overlay

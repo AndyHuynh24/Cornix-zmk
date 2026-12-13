@@ -14,7 +14,8 @@
  *     hold A + roll = scroll up/down, hold Q + roll = scroll sideways
  *     hold W + roll = next / previous tab
  *     hold G + roll = right/left desktop, up = Mission Control, down = Finder
- * Knobs: left = volume, right = scroll up/down (hold CONTROL: sideways)
+ * Knobs: left = trackball sensitivity (shown on the ball's screen; the left hand is free while the
+ *   right one rolls), right = volume, press = mute (hold CONTROL: right = sideways scroll)
  *
  * Mac is the default (BASE). Bottom row, left to right:
  *   small keys: Cmd, Option, Control | thumbs: Cmd, CONTROL layer, SETTING (tap = Option)
@@ -36,13 +37,24 @@
 
 / {
     behaviors {
-        /* right knob: one click = one wheel step. &msc only sends every 16 ms, so each click must be
+        /* CONTROL + right knob: one click = one wheel step. &msc only sends every 16 ms, so each click must be
            held longer than 16 ms and shorter than 32 ms (the 5 ms default would send nothing) */
         scroll_knob: scroll_knob {
             compatible = "zmk,behavior-sensor-rotate-var";
             #sensor-binding-cells = <2>;
             bindings = <&msc>, <&msc>;
             tap-ms = <24>;
+        };
+
+        /* left knob: trackball sensitivity, 50 CPI per click (limits in src/ball_cpi.h) */
+        ball_cpi: ball_cpi {
+            compatible = "zmk,behavior-ball-cpi";
+            #binding-cells = <1>;
+        };
+        cpi_knob: cpi_knob {
+            compatible = "zmk,behavior-sensor-rotate";
+            #sensor-binding-cells = <0>;
+            bindings = <&ball_cpi 1>, <&ball_cpi (-1)>;
         };
     };
 };
@@ -90,8 +102,8 @@
 &kp LCMD  &kp LALT  &kp LCTRL  &kp LCMD  &mo CTROL  &lt SETTG LALT                 &mo NUMPD  &lt NUMBR SPACE &kp RCTRL  &kp RALT  &trans  &trans
             >;
             sensor-bindings =
-                <&inc_dec_kp C_VOLUME_UP C_VOLUME_DOWN>,
-                <&scroll_knob SCRL_UP SCRL_DOWN>;   /* clockwise = down the page (Mac natural scrolling) */
+                <&cpi_knob>,   /* clockwise = faster ball */
+                <&inc_dec_kp C_VOLUME_UP C_VOLUME_DOWN>;
         };
 
         windows_layer {
@@ -116,7 +128,7 @@
             >;
             //  right knob = sideways scroll (clockwise = right with Mac natural scrolling)
             sensor-bindings =
-                <&inc_dec_kp C_VOLUME_UP C_VOLUME_DOWN>,
+                <&cpi_knob>,
                 <&scroll_knob SCRL_LEFT SCRL_RIGHT>;
         };
 

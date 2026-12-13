@@ -48,6 +48,7 @@
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #include "hub_status.h"
+#include "ball_cpi.h"
 
 /* ---------------- state (written by messages/events, drawn on the display thread) ---------- */
 #define MAX_FOLLOWERS 4
@@ -93,14 +94,11 @@ static int right_battery(void) {
 #define FONT_SMALL &lv_font_montserrat_12
 #define FONT_LAYER &lv_font_montserrat_16
 
-#if DT_NODE_HAS_PROP(DT_NODELABEL(trackball), cpi)
-#define HUB_CPI DT_PROP(DT_NODELABEL(trackball), cpi)
-#else
-#define HUB_CPI 0
-#endif
-
 static lv_obj_t *lbl_bt, *bt_dot, *lbl_layer, *layer_box;
 static char shown_layer[8];
+static lv_obj_t *lbl_cpi;
+static lv_obj_t *cpi_panel, *cpi_num, *cpi_fill;   /* full screen, only while the knob turns */
+#define CPI_BAR_W 124
 #if IS_ENABLED(CONFIG_ZMK_HUB_LAYER_BEACON_RX)
 static char remote_layer[8];
 static bool remote_fresh(void);
@@ -210,6 +208,12 @@ static void redraw(void) {
         set_layer_text(st.layer);
     }
 
+    static int shown_cpi = -1;
+    if (hub_cpi_get() != shown_cpi) {
+        shown_cpi = hub_cpi_get();
+        lv_label_set_text_fmt(lbl_cpi, "%d CPI", shown_cpi);
+    }
+
     static int shown_profile = -2;
     static int shown_conn = -1;
     if (st.bt_profile != shown_profile) {
@@ -289,9 +293,8 @@ lv_obj_t *zmk_display_status_screen(void) {
     lv_obj_add_style(screen, &base_style, LV_PART_MAIN);
 
     /* top row: CPI left, Bluetooth right */
-    lv_obj_t *cpi = lv_label_create(screen);
-    lv_label_set_text_fmt(cpi, "%d CPI", HUB_CPI);
-    lv_obj_set_pos(cpi, 0, 0);
+    lbl_cpi = lv_label_create(screen);
+    lv_obj_set_pos(lbl_cpi, 0, 0);
 
     bt_dot = box(screen, 123, 3, 5, 5, false, 0);
     lbl_bt = lv_label_create(screen);
@@ -321,6 +324,26 @@ lv_obj_t *zmk_display_status_screen(void) {
 #else
     make_battery(screen, 2, "BATTERY", 0, 128);       /* standalone: one wide bar */
 #endif
+
+    /* sensitivity screen: covers everything while the keyboard's knob turns */
+    cpi_panel = lv_obj_create(screen);
+    lv_obj_remove_style_all(cpi_panel);
+    lv_obj_add_style(cpi_panel, &base_style, LV_PART_MAIN);
+    lv_obj_set_pos(cpi_panel, 0, 0);
+    lv_obj_set_size(cpi_panel, 128, 64);
+    lv_obj_clear_flag(cpi_panel, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *cpi_cap = lv_label_create(cpi_panel);
+    lv_label_set_text(cpi_cap, "SENSITIVITY");
+    lv_obj_align(cpi_cap, LV_ALIGN_TOP_MID, 0, 0);
+    cpi_num = lv_label_create(cpi_panel);
+    lv_obj_set_style_text_font(cpi_num, &lv_font_montserrat_28, 0);
+    lv_obj_set_width(cpi_num, 128);
+    lv_obj_set_style_text_align(cpi_num, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(cpi_num, 0, 17);
+    box(cpi_panel, 0, 54, 128, 9, false, 0);
+    cpi_fill = box(cpi_panel, 2, 56, 0, 5, true, 0);
+    lv_obj_add_flag(cpi_panel, LV_OBJ_FLAG_HIDDEN);
+
 #if !HUB_ADDON
     st.linked = true;
 #endif
@@ -378,6 +401,41 @@ static bool ball_moving;
    (= the hub's own keymap layers 1..3, whose listener overrides do the scrolling / swiping) */
 static int mode, want_mode;
 
+/* ---- sensitivity screen: shown while the knob turns, then back to the normal screen ---- */
+#define CPI_SHOW_MS 1500
+
+static void cpi_hide_cb(struct k_work *w) {
+    lv_obj_add_flag(cpi_panel, LV_OBJ_FLAG_HIDDEN);
+    if (!ball_moving) {
+        screen_ball_active(false);   /* restart the screen-off countdown */
+    }
+}
+static K_WORK_DELAYABLE_DEFINE(cpi_hide_work, cpi_hide_cb);
+
+static void cpi_show_cb(struct k_work *w) {
+    if (!cpi_panel) {
+        return;
+    }
+    int cpi = hub_cpi_get();
+    lv_label_set_text_fmt(cpi_num, "%d", cpi);
+    lv_obj_set_width(cpi_fill, MAX(2, CPI_BAR_W * (cpi - BALL_CPI_MIN) / (BALL_CPI_MAX - BALL_CPI_MIN)));
+    lv_obj_clear_flag(cpi_panel, LV_OBJ_FLAG_HIDDEN);
+    screen_ball_active(true);        /* wake the screen if it was resting */
+    k_work_reschedule_for_queue(zmk_display_work_q(), &cpi_hide_work, K_MSEC(CPI_SHOW_MS));
+}
+static K_WORK_DEFINE(cpi_show_work, cpi_show_cb);
+
+/* sensitivity from the keyboard's broadcast */
+static void remote_cpi(int cpi) {
+    static bool synced;
+    bool turned = synced && cpi != hub_cpi_get();   /* the first one after power-on: no pop-up */
+    synced = true;
+    hub_cpi_set(cpi);
+    if (turned && zmk_display_is_initialized()) {
+        k_work_submit_to_queue(zmk_display_work_q(), &cpi_show_work);
+    }
+}
+
 static bool remote_fresh(void) {
     return ball_moving || k_uptime_get() - remote_seen < REMOTE_FRESH_MS;
 }
@@ -430,8 +488,9 @@ static void mode_cb(struct k_work *w) {
 static K_WORK_DEFINE(mode_work, mode_cb);
 
 static bool parse_ad(struct bt_data *d, void *user) {
-    /* 0xFFFF 'E' 'S' 'H' <name, max 7> [0x00 <left %> <right %>]   (battery 0xFF = unknown) */
-    if (d->type == BT_DATA_MANUFACTURER_DATA && d->data_len >= 5 && d->data_len <= 15 &&
+    /* 0xFFFF 'E' 'S' 'H' <name, max 7> [0x00 <left %> <right %> [<sensitivity / 50>]]
+       (battery 0xFF = unknown) */
+    if (d->type == BT_DATA_MANUFACTURER_DATA && d->data_len >= 5 && d->data_len <= 16 &&
         d->data[0] == 0xFF && d->data[1] == 0xFF && d->data[2] == 'E' && d->data[3] == 'S' &&
         d->data[4] == 'H') {
         const uint8_t *pl = &d->data[5];
@@ -450,6 +509,12 @@ static bool parse_ad(struct bt_data *d, void *user) {
                 remote_batt[0] = bl;
                 remote_batt[1] = br;
                 changed = true;
+            }
+        }
+        if (name_len + 4 <= n && pl[name_len] == 0) {
+            int cpi = pl[name_len + 3] * BALL_CPI_STEP;
+            if (cpi >= BALL_CPI_MIN && cpi <= BALL_CPI_MAX) {
+                remote_cpi(cpi);
             }
         }
         memcpy(remote_layer, buf, sizeof(buf));

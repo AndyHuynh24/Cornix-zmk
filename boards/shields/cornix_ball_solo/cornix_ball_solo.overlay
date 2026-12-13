@@ -32,6 +32,12 @@
         start-distance = <30>;
     };
 
+    /* scroll speed follows the sensitivity set with the keyboard's left knob (zip_accel does the cursor) */
+    zip_hub_cpi: zip_hub_cpi {
+        compatible = "zmk,input-processor-hub-cpi";
+        #input-processor-cells = <0>;
+    };
+
     solo_listener {
         compatible = "zmk,input-listener";
         device = <&trackball>;
@@ -41,11 +47,11 @@
            1st number: 1 or (-1) = scroll direction; bigger 2nd number = slower */
         scroller {
             layers = <1>;
-            input-processors = <&zip_motion_key &zip_scroll_merged &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 60>;
+            input-processors = <&zip_motion_key &zip_scroll_merged &zip_hub_cpi &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 60>;
         };
         hscroller {
             layers = <4>;
-            input-processors = <&zip_motion_key &zip_hscroll_only &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 60>;
+            input-processors = <&zip_motion_key &zip_hscroll_only &zip_hub_cpi &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 60>;
         };
         /* layer 2 = desktop swipes, layer 3 = tab swipes (gestures defined in the keymap) */
         desktop_swiper {

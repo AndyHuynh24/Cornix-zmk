@@ -10,6 +10,11 @@
 #include <stdlib.h>
 #include <math.h>
 
+#include "ball_cpi.h"
+
+/* sensitivity set with the keyboard's knob (hub_cpi.c); without it: the tuned speed */
+__weak int hub_cpi_get(void) { return BALL_CPI_BASE; }
+
 struct accel_config {
     int32_t mode, sens, sync, motiv, gamma, rate, expo, offset, cap, smooth;
 };
@@ -18,7 +23,7 @@ struct accel_data {
     int32_t dx, dy;          /* motion of the current report */
     int32_t speed;           /* smoothed speed, counts per second */
     int64_t last_sync;       /* time of the last report (ms) */
-    int32_t rem_x, rem_y;    /* fractional remainders (x100) */
+    int32_t rem_x, rem_y;    /* fractional remainders (x100 x BALL_CPI_BASE) */
     int32_t factor;          /* gain in percent used for the current report */
     bool fresh;              /* first report after a rest: take its speed as-is */
 };
@@ -97,9 +102,9 @@ static int accel_handle_event(const struct device *dev, struct input_event *ev, 
         d->dy += ev->value;
     }
 
-    int32_t total = ev->value * d->factor + *rem;
-    int32_t out = total / 100;
-    *rem = total - out * 100;
+    int32_t total = ev->value * d->factor * hub_cpi_get() + *rem;
+    int32_t out = total / (100 * BALL_CPI_BASE);
+    *rem = total - out * (100 * BALL_CPI_BASE);
     ev->value = out;
 
     if (ev->sync) {

@@ -3,7 +3,8 @@
  * levels, in a tiny non-connectable Bluetooth advertisement, so the trackball hub can show them
  * on its screen without being paired or connected to the keyboard.
  *   payload: manufacturer data 0xFFFF 'E' 'S' 'H' <name, up to 7 chars> 0x00 <left %> <right %>
- *            (battery 0xFF = not known yet; hubs on older firmware just read the name)
+ *            <ball sensitivity / 50>
+ *            (battery 0xFF = not known yet)
  *   fast (20 ms) for 1.5 s after a layer change, then slow (500 ms) as a keep-alive.
  *   Battery numbers ride along in the same broadcast and are refreshed only every
  *   CONFIG_ZMK_LAYER_BEACON_BATT_SEC seconds (default 15 min), or as soon as one is first known.
@@ -18,6 +19,9 @@
 #include <zmk/events/battery_state_changed.h>
 #include <zmk/battery.h>
 #include <zmk/keymap.h>
+#include <zephyr/settings/settings.h>
+
+#include "ball_cpi.h"
 
 #define FAST_INT 0x20   /* 20 ms   */
 #define SLOW_INT 0x320  /* 500 ms  */
@@ -26,9 +30,10 @@
 #define BATT_UNKNOWN 0xFF
 
 static struct bt_le_ext_adv *adv;
-static uint8_t mfg[2 + 3 + 7 + 1 + 2] = {0xFF, 0xFF, 'E', 'S', 'H'};
+static uint8_t mfg[2 + 3 + 7 + 1 + 2 + 1] = {0xFF, 0xFF, 'E', 'S', 'H'};
 static uint8_t mfg_len = 5;
 static bool fast;
+static uint8_t cpi_steps = BALL_CPI_BASE / BALL_CPI_STEP;   /* set with the left knob */
 
 /* what the broadcast currently says (only changed by the battery refresh) */
 static uint8_t sent_left = BATT_UNKNOWN, sent_right = BATT_UNKNOWN;
@@ -57,7 +62,8 @@ static void fill_payload(void) {
     mfg[5 + n] = 0x00;
     mfg[5 + n + 1] = sent_left;
     mfg[5 + n + 2] = sent_right;
-    mfg_len = 5 + n + 3;
+    mfg[5 + n + 3] = cpi_steps;
+    mfg_len = 5 + n + 4;
 }
 
 static int restart(uint16_t interval) {
@@ -97,6 +103,35 @@ static void update_cb(struct k_work *w) {
     k_work_reschedule(&slow_work, K_MSEC(FAST_MS));
 }
 static K_WORK_DELAYABLE_DEFINE(update_work, update_cb);
+
+/* ---- ball sensitivity: kept here (and in flash), the ball follows the broadcast ---- */
+static void cpi_save_cb(struct k_work *w) {
+    settings_save_one("ball_cpi/steps", &cpi_steps, sizeof(cpi_steps));
+}
+static K_WORK_DELAYABLE_DEFINE(cpi_save_work, cpi_save_cb);
+
+void ball_cpi_step(int steps) {
+    int v = CLAMP(cpi_steps + steps, BALL_CPI_MIN / BALL_CPI_STEP, BALL_CPI_MAX / BALL_CPI_STEP);
+    if (v != cpi_steps) {
+        cpi_steps = v;
+        k_work_reschedule(&cpi_save_work, K_SECONDS(5));
+    }
+    k_work_reschedule(&update_work, K_NO_WAIT);
+}
+
+static int cpi_load_cb(const char *name, size_t len, settings_read_cb read_cb, void *cb_arg) {
+    uint8_t v;
+    if (len != sizeof(v)) {
+        return -EINVAL;
+    }
+    int err = read_cb(cb_arg, &v, sizeof(v));
+    if (err < 0) {
+        return err;
+    }
+    cpi_steps = CLAMP(v, BALL_CPI_MIN / BALL_CPI_STEP, BALL_CPI_MAX / BALL_CPI_STEP);
+    return 0;
+}
+SETTINGS_STATIC_HANDLER_DEFINE(ball_cpi, "ball_cpi", NULL, cpi_load_cb, NULL, NULL);
 
 /* put the latest battery readings into the broadcast (keeps the current speed) */
 static void push_batteries(void) {

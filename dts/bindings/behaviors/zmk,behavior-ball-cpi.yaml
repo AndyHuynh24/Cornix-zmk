@@ -1,0 +1,5 @@
+description: Change the trackball's sensitivity by a number of steps (sent in the layer broadcast)
+
+compatible: "zmk,behavior-ball-cpi"
+
+include: one_param.yaml

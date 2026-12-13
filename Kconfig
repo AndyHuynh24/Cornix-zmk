@@ -23,6 +23,7 @@ config ZMK_HUB_STATUS_SCREEN
     select LV_USE_ANIMATION
     select LV_FONT_MONTSERRAT_12
     select LV_FONT_MONTSERRAT_16
+    select LV_FONT_MONTSERRAT_28
 
 config ZMK_INPUT_PROCESSOR_ACCEL
     bool "Adaptive pointer acceleration input processor"
@@ -77,3 +78,13 @@ config ZMK_HUB_LAYER_BEACON_RX
 # even though the firmware compiles. Flag them here, the way ZMK's own boards do.
 config ZMK_BOARD_COMPAT
     default y if BOARD_CORNIX_LEFT || BOARD_CORNIX_PH_LEFT || BOARD_CORNIX_RIGHT
+
+config ZMK_BEHAVIOR_BALL_CPI
+    bool "Knob sets the trackball's sensitivity (keyboard side)"
+    default y
+    depends on DT_HAS_ZMK_BEHAVIOR_BALL_CPI_ENABLED && ZMK_LAYER_BEACON
+
+config ZMK_INPUT_PROCESSOR_HUB_CPI
+    bool "Sensitivity set by the keyboard's knob (hub side)"
+    default y
+    depends on DT_HAS_ZMK_INPUT_PROCESSOR_HUB_CPI_ENABLED

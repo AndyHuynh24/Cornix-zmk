@@ -1,0 +1,5 @@
+description: Scale X/Y movement by the sensitivity set with the keyboard's knob (keeps the remainder).
+
+compatible: "zmk,input-processor-hub-cpi"
+
+include: ip_zero_param.yaml
