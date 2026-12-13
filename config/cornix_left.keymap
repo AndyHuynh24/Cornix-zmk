@@ -101,7 +101,7 @@
 &kp TAB    &kp Q   &kp W   &kp E      &kp R      &kp T                                &kp Y      &kp U          &kp I      &kp O    &kp P     &kp MINUS
 &kp CAPS   &kp A   &kp S   &kp D      &kp F      &kp G                                &kp H      &kp J          &kp K      &kp L    &kp SEMI  &kp RET
 &kp LSHFT  &kp Z   &kp X   &kp C      &kp V      &kp B         &kp CAPS  &kp K_MUTE   &kp N      &kp M          &kp COMMA  &kp DOT  &kp FSLH  &kp RSHIFT
-&kp LCMD  &kp LALT  &kp LCTRL  &kp LCMD  &mo CTROL  &lt SETTG LALT                 &mo NUMPD  &lt NUMBR SPACE &kp RCTRL  &kp RALT  &tog SCROLL  &trans
+&kp LCMD  &kp LALT  &kp LCTRL  &kp LCMD  &mo CTROL  &lt SETTG LALT                 &mo NUMPD  &lt NUMBR SPACE &kp RCTRL  &kp RALT  &tog SCROLL  &tog SCROLL
             >;
             sensor-bindings =
                 <&cpi_knob>,   /* clockwise = faster ball */
