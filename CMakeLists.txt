@@ -21,6 +21,11 @@ if(CONFIG_ZMK_FORCE_BT_NAME)
   zephyr_library_sources(src/bt_name_fix.c)
 endif()
 
+if(CONFIG_SHIELD_CORNIX_BALL AND CONFIG_ZMK_SLEEP)
+  zephyr_library_named(cornix_sleep_guard)
+  zephyr_library_sources(src/sleep_guard.c)
+endif()
+
 if(CONFIG_ZMK_BLE_AUTO_OPEN)
   zephyr_library_named(cornix_autoopen)
   zephyr_library_include_directories(${APPLICATION_SOURCE_DIR}/include)
