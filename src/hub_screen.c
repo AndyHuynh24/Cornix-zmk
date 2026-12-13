@@ -366,6 +366,7 @@ void hub_screen_on_message(uint32_t p1, uint32_t p2) {
 /* ---------------- keyboard layer from the Cornix's broadcast ---------------- */
 #if IS_ENABLED(CONFIG_ZMK_HUB_LAYER_BEACON_RX)
 #include <zephyr/bluetooth/bluetooth.h>
+#include <zephyr/bluetooth/conn.h>
 
 #define REMOTE_FRESH_MS 4000   /* no broadcast for this long = keyboard off/away */
 #define KB_GONE_MS 120000      /* batteries: hide them after 2 min without a broadcast */
@@ -394,25 +395,20 @@ static int mode_for(const char *name) {
 }
 
 /* Listening for the keyboard's broadcast:
- *   ball resting                                           -> nonstop (a layer change is heard
- *                                                           within ~20-40 ms)
- *   ball rolling in SCROLL / TABS / DESKTOP / HSCROLL      -> 15 ms out of every 40 ms: enough to
- *                                                           hear the key being released (mostly
- *                                                           within 0.1 s; 30 ms steps would fall
- *                                                           in step with the broadcast and miss it)
- *                                                           and the rest of the time is free for
- *                                                           the computer, so scrolling is smooth
- *   ball moving the cursor                                 -> CURSOR_LISTEN_MS out of every 40 ms,
- *                                                           so CONTROL + A / Q / W / G also works
- *                                                           in the middle of a movement. Listening
- *                                                           wins over the computer link, so keep it
- *                                                           shorter than one 7.5 ms link turn
- *                                                           (simulated: heard in ~0.15 s,
- *                                                           95 % within ~0.6 s)
- * CURSOR_LISTEN_MS: lower = smoother cursor but slower mid-move switching; 0 = do not listen
- * while the cursor moves (smoothest; modes then only start after the ball rests 0.5 s).
+ *   connected to the computer   -> in every gap the computer leaves. CONFIG_BT_CTLR_SCAN_UNRESERVED
+ *                                  (cornix_ball_solo.conf) makes the computer link interrupt the
+ *                                  listening, never the other way round, so the cursor loses nothing
+ *                                  and a layer change is heard at once, also in the middle of a
+ *                                  move. Started once, not touched while the ball rolls.
+ *   not connected, or connected
+ *   less than SETTLE_MS ago     -> short bursts only (pairing / reconnecting gets the radio)
  * The start/stop runs on its own little thread so it never delays a sensor reading. */
-#define CURSOR_LISTEN_MS 5
+#define SETTLE_MS 8000
+#define LISTEN_GAPS 0x0140         /* 200 ms, window = interval = nonstop */
+#define LISTEN_BURST_EVERY 0x0040  /* 40 ms */
+#define LISTEN_BURST 0x0018        /* 15 ms */
+#define LISTEN_BURST_CURSOR 0x0008 /* 5 ms: the ball is moving the cursor */
+static bool link_settled;
 static void apply_scan(void);
 static void scan_light_cb(struct k_work *w);
 static K_WORK_DEFINE(scan_light_work, scan_light_cb);
@@ -480,22 +476,24 @@ static void scan_cb(const bt_addr_le_t *addr, int8_t rssi, uint8_t type, struct 
 
 static bool scan_ok;
 static void apply_scan(void) {
-    bt_le_scan_stop();
-    if (ball_moving && mode == 0 && CURSOR_LISTEN_MS == 0) {
-        scan_ok = true;   /* moving the cursor: stay quiet */
-        return;
-    }
+    static uint16_t cur_interval, cur_window;
     struct bt_le_scan_param p = {
         .type = BT_LE_SCAN_TYPE_PASSIVE,
         .options = BT_LE_SCAN_OPT_NONE,
-        .interval = 0x0060,
-        .window = 0x0060,
+        .interval = LISTEN_GAPS,
+        .window = LISTEN_GAPS,
     };
-    if (ball_moving) {
-        p.interval = 0x0040;   /* 40 ms */
-        p.window = mode ? 0x0018 /* 15 ms */ : BT_GAP_MS_TO_SCAN_WINDOW(CURSOR_LISTEN_MS);
+    if (!link_settled) {
+        p.interval = LISTEN_BURST_EVERY;
+        p.window = ball_moving && mode == 0 ? LISTEN_BURST_CURSOR : LISTEN_BURST;
     }
+    if (scan_ok && p.interval == cur_interval && p.window == cur_window) {
+        return;   /* already listening this way: leave the radio alone */
+    }
+    bt_le_scan_stop();
     scan_ok = bt_le_scan_start(&p, scan_cb) == 0;
+    cur_interval = p.interval;
+    cur_window = p.window;
 }
 
 static void scan_start_cb(struct k_work *w) {
@@ -507,7 +505,26 @@ static void scan_start_cb(struct k_work *w) {
 }
 static K_WORK_DELAYABLE_DEFINE(scan_start_work, scan_start_cb);
 
-static void scan_light_cb(struct k_work *w) { apply_scan(); }
+static void scan_light_cb(struct k_work *w) { k_work_reschedule_for_queue(&scan_q, &scan_start_work, K_NO_WAIT); }
+
+/* connected long enough: listen in every gap from now on */
+static void settle_cb(struct k_work *w) {
+    link_settled = zmk_ble_active_profile_is_connected();
+    k_work_submit_to_queue(&scan_q, &scan_light_work);
+}
+static K_WORK_DELAYABLE_DEFINE(settle_work, settle_cb);
+
+static void link_changed(void) {
+    link_settled = false;
+    k_work_submit_to_queue(&scan_q, &scan_light_work);
+    k_work_reschedule_for_queue(&scan_q, &settle_work, K_MSEC(SETTLE_MS));
+}
+static void link_up_cb(struct bt_conn *conn, uint8_t err) { link_changed(); }
+static void link_down_cb(struct bt_conn *conn, uint8_t reason) { link_changed(); }
+BT_CONN_CB_DEFINE(hub_screen_conn_cb) = {
+    .connected = link_up_cb,
+    .disconnected = link_down_cb,
+};
 
 void hub_ball_active(bool active) {
     ball_moving = active;
