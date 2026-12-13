@@ -15,6 +15,8 @@ Pair ESHHHH (keyboard) and ESH's Bóng (ball) as two devices.
 
 ## Mouse keys (roll the ball, Karabiner rule above)
 F = left click, D = right click, R = middle click
+They stay on for 0.7 s after the ball stops, and every click starts the 0.7 s again (the two 700 in
+esh_bong_rule.json per click key), so you can keep clicking on one spot. Needs Karabiner 15.6 or newer.
 
 ## Ball modes (hold LEFT MIDDLE thumb = CONTROL)
 hold A + roll = scroll up/down | hold Q + roll = scroll sideways | hold W + roll = tabs | hold G + roll = desktops (up = Mission Control, down = Finder)

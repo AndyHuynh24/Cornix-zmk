@@ -1,5 +1,5 @@
 {
-  "description": "ESH's Bóng trackball: after rolling the ball, F / D / R on the Cornix = left / right / middle click (never the MacBook keyboard); F16 from the ball opens Finder",
+  "description": "ESH's Bóng trackball: after rolling the ball, F / D / R on the Cornix = left / right / middle click (never the MacBook keyboard), each click keeps them on 0.7 s longer; F16 from the ball opens Finder",
   "manipulators": [
     {
       "type": "basic",
@@ -32,9 +32,8 @@
       "type": "basic",
       "conditions": [
         {
-          "type": "variable_if",
-          "name": "esh_ball",
-          "value": 1
+          "type": "expression_if",
+          "expression": "esh_ball == 1 or system.now.milliseconds < esh_click_until"
         },
         {
           "type": "device_unless",
@@ -55,7 +54,21 @@
       },
       "to": [
         {
+          "set_variable": {
+            "name": "esh_click_until",
+            "expression": "system.now.milliseconds + 700"
+          }
+        },
+        {
           "pointing_button": "button1"
+        }
+      ],
+      "to_after_key_up": [
+        {
+          "set_variable": {
+            "name": "esh_click_until",
+            "expression": "system.now.milliseconds + 700"
+          }
         }
       ]
     },
@@ -63,9 +76,8 @@
       "type": "basic",
       "conditions": [
         {
-          "type": "variable_if",
-          "name": "esh_ball",
-          "value": 1
+          "type": "expression_if",
+          "expression": "esh_ball == 1 or system.now.milliseconds < esh_click_until"
         },
         {
           "type": "device_unless",
@@ -86,7 +98,21 @@
       },
       "to": [
         {
+          "set_variable": {
+            "name": "esh_click_until",
+            "expression": "system.now.milliseconds + 700"
+          }
+        },
+        {
           "pointing_button": "button2"
+        }
+      ],
+      "to_after_key_up": [
+        {
+          "set_variable": {
+            "name": "esh_click_until",
+            "expression": "system.now.milliseconds + 700"
+          }
         }
       ]
     },
@@ -94,9 +120,8 @@
       "type": "basic",
       "conditions": [
         {
-          "type": "variable_if",
-          "name": "esh_ball",
-          "value": 1
+          "type": "expression_if",
+          "expression": "esh_ball == 1 or system.now.milliseconds < esh_click_until"
         },
         {
           "type": "device_unless",
@@ -117,7 +142,21 @@
       },
       "to": [
         {
+          "set_variable": {
+            "name": "esh_click_until",
+            "expression": "system.now.milliseconds + 700"
+          }
+        },
+        {
           "pointing_button": "button3"
+        }
+      ],
+      "to_after_key_up": [
+        {
+          "set_variable": {
+            "name": "esh_click_until",
+            "expression": "system.now.milliseconds + 700"
+          }
         }
       ]
     },
