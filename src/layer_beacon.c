@@ -20,6 +20,7 @@
 #include <zmk/battery.h>
 #include <zmk/keymap.h>
 #include <zephyr/settings/settings.h>
+#include <zephyr/input/input.h>
 
 #include "ball_cpi.h"
 
@@ -33,6 +34,7 @@ static struct bt_le_ext_adv *adv;
 static uint8_t mfg[2 + 3 + 7 + 1 + 2 + 1] = {0xFF, 0xFF, 'E', 'S', 'H'};
 static uint8_t mfg_len = 5;
 static bool fast;
+static bool scroll_on;     /* the broadcast says SCROLL (held, or locked with the scroll lock key) */
 static uint8_t cpi_steps = BALL_CPI_BASE / BALL_CPI_STEP;   /* set with the left knob */
 
 /* what the broadcast currently says (only changed by the battery refresh) */
@@ -57,6 +59,7 @@ static void fill_payload(void) {
     } else {
         snprintf(buf, sizeof(buf), "L%d", idx);
     }
+    scroll_on = strcmp(buf, "SCROLL") == 0;
     size_t n = strlen(buf);
     memcpy(&mfg[5], buf, n);
     mfg[5 + n] = 0x00;
@@ -103,6 +106,21 @@ static void update_cb(struct k_work *w) {
     k_work_reschedule(&slow_work, K_MSEC(FAST_MS));
 }
 static K_WORK_DELAYABLE_DEFINE(update_work, update_cb);
+
+/* ---- scroll lock: deep sleep would end it in the middle of reading (no key is pressed then), so
+ * count as "in use" while it is on. Gives up after AWAKE_MAX_MIN, in case the lock was forgotten. */
+#define AWAKE_MAX_MIN 180
+
+static void awake_cb(struct k_work *w) {
+    static int minutes;
+    minutes = scroll_on ? minutes + 1 : 0;
+    if (scroll_on && minutes <= AWAKE_MAX_MIN) {
+        /* an empty movement: ZMK only notes that something happened, nothing is sent */
+        input_report(NULL, INPUT_EV_REL, INPUT_REL_MISC, 0, true, K_NO_WAIT);
+    }
+    k_work_reschedule((struct k_work_delayable *)w, K_MINUTES(1));
+}
+static K_WORK_DELAYABLE_DEFINE(awake_work, awake_cb);
 
 /* ---- ball sensitivity: kept here (and in flash), the ball follows the broadcast ---- */
 static void cpi_save_cb(struct k_work *w) {
@@ -187,6 +205,7 @@ ZMK_SUBSCRIPTION(layer_beacon, zmk_peripheral_battery_state_changed);
 static int beacon_init(void) {
     k_work_reschedule(&update_work, K_SECONDS(3));
     k_work_reschedule(&batt_tick_work, K_SECONDS(10));
+    k_work_reschedule(&awake_work, K_MINUTES(1));
     return 0;
 }
 SYS_INIT(beacon_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);

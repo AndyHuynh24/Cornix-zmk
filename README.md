@@ -32,6 +32,9 @@ Mac is the default; SETTING (hold left inner thumb) + V toggles WINDOWS (Cmd -> 
 
 Clicks after rolling the ball (F / D / R) need the Karabiner rule in mac/.
 
+Scroll lock: the middle small key on the right half switches the ball to scrolling only, until you press it
+again (for reading). The ball's screen says SCROLL while it is on. Keeps the keyboard awake for up to 3 hours.
+
 Knobs: left = trackball sensitivity, right = volume (press = mute; hold CONTROL: sideways scroll).
 The sensitivity goes from 400 to 1600 CPI in steps of 50 (800 = the tuned speed), changes the cursor and
 scrolling but not the swipes, and shows large on the ball's screen while you turn. Limits: src/ball_cpi.h.
