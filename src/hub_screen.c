@@ -404,12 +404,15 @@ static int mode_for(const char *name) {
  *                                                           the computer, so scrolling is smooth
  *   ball moving the cursor                                 -> CURSOR_LISTEN_MS out of every 40 ms,
  *                                                           so CONTROL + A / Q / W / G also works
- *                                                           in the middle of a movement (heard in
- *                                                           ~60 ms, 95 % within ~0.25 s)
+ *                                                           in the middle of a movement. Listening
+ *                                                           wins over the computer link, so keep it
+ *                                                           shorter than one 7.5 ms link turn
+ *                                                           (simulated: heard in ~0.15 s,
+ *                                                           95 % within ~0.6 s)
  * CURSOR_LISTEN_MS: lower = smoother cursor but slower mid-move switching; 0 = do not listen
  * while the cursor moves (smoothest; modes then only start after the ball rests 0.5 s).
  * The start/stop runs on its own little thread so it never delays a sensor reading. */
-#define CURSOR_LISTEN_MS 10
+#define CURSOR_LISTEN_MS 5
 static void apply_scan(void);
 static void scan_light_cb(struct k_work *w);
 static K_WORK_DEFINE(scan_light_work, scan_light_cb);

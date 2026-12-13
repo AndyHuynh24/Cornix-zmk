@@ -12,3 +12,10 @@ properties:
   hold-ms:
     type: int
     default: 700
+  start-distance:
+    type: int
+    default: 30
+    description: |
+      Sensor counts the ball has to travel before the key is pressed (800 cpi: 30 = about 1 mm of
+      ball surface). 0 = the smallest movement presses it. Only for the start: once held, any
+      movement keeps it held.

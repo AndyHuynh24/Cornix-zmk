@@ -27,6 +27,9 @@
         #input-processor-cells = <0>;
         keycode = <F20>;
         hold-ms = <700>;
+        /* how far the ball must roll before mouse mode starts (30 = about 1 mm), so table bumps and
+           brushes while typing are ignored. Bigger = harder to start. Once on, any movement counts */
+        start-distance = <30>;
     };
 
     solo_listener {

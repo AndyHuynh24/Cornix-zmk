@@ -37,6 +37,11 @@ Knobs: left = volume, right = scroll up / down (hold CONTROL: sideways).
 ## Tuning (hub)
 - Cursor speed / acceleration: `cpi` and `zip_accel` in boards/shields/cornix_ball/cornix_ball.overlay
 - Wrong direction: `invert-x;` / `invert-y;` / `swap-xy;` there
+- Mouse mode (F / D / R click) starts from table bumps / is hard to start: `start-distance` in
+  boards/shields/cornix_ball_solo/cornix_ball_solo.overlay (bigger = needs a bigger first roll);
+  how long it stays on after the ball stops: `hold-ms` there
+- Update rate: the ball says it is a mouse (`CONFIG_BT_DEVICE_APPEARANCE=962`) so macOS allows 7.5 ms per
+  update; after changing that, forget + pair the ball again
 - Scroll speed: `&zip_scroll_scaler (-1) 60` in boards/shields/cornix_ball_solo/cornix_ball_solo.overlay
   (bigger 2nd number = slower; 1st number 1 or (-1) = direction)
 - Scroll direction changes too easily / too hard mid-roll: `switch-percent` in config/cornix_ball_solo.keymap
