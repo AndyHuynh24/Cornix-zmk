@@ -2,8 +2,9 @@
  * Ball scrolling direction.
  *
  * axis = 0 (merged): one scroll mode for both directions. The roll's main direction picks the
- *   axis (more up/down -> vertical, more sideways -> horizontal), the other axis is dropped.
- *   The travel along that axis passes through unchanged and at once, exactly like axis = 1 / 2.
+ *   axis (more up/down -> vertical, more sideways -> horizontal).
+ *   The whole length of the roll counts, whatever its angle. A finger moves in a curve, so keeping
+ *   only the up/down part made the scroll slow down in the middle of a roll, like friction.
  *   The direction is averaged over the last smooth-travel counts, and the axis only changes when
  *   the other one is clearly stronger (switch-percent), so a wobbly roll does not flicker.
  * axis = 1 / 2: always vertical only / horizontal only.
@@ -30,6 +31,7 @@ struct snap_data {
     int64_t last;
     int32_t dx, dy;   /* this report, until sync */
     float fx, fy;     /* averaged direction */
+    float rem;        /* fraction of a count left over */
     int lock;
 };
 
@@ -41,6 +43,7 @@ static int32_t merge_axes(const struct snap_config *c, struct snap_data *d, int3
 
     float ax = fabsf(d->fx), ay = fabsf(d->fy);
     float need = c->switch_percent / 100.0f;
+    int old = d->lock;
     if (d->lock == LOCK_NONE) {
         d->lock = (ay >= ax) ? LOCK_Y : LOCK_X;
     } else if (d->lock == LOCK_Y && ax > ay * need) {
@@ -48,7 +51,24 @@ static int32_t merge_axes(const struct snap_config *c, struct snap_data *d, int3
     } else if (d->lock == LOCK_X && ay > ax * need) {
         d->lock = LOCK_Y;
     }
-    return (d->lock == LOCK_Y) ? dy : dx;
+    if (d->lock != old) {
+        d->rem = 0.0f;
+    }
+
+    /* travel along the roll's own direction; the sign comes from the axis that won, so rolling
+       back scrolls back at once */
+    float len = sqrtf(ax * ax + ay * ay);
+    if (len < 0.5f) {
+        return (d->lock == LOCK_Y) ? dy : dx;
+    }
+    float along = (dx * d->fx + dy * d->fy) / len;
+    if (((d->lock == LOCK_Y) ? d->fy : d->fx) < 0.0f) {
+        along = -along;
+    }
+    float out = along + d->rem;
+    int32_t whole = (int32_t)out;
+    d->rem = out - whole;
+    return whole;
 }
 
 static int snap_handle_event(const struct device *dev, struct input_event *ev, uint32_t p1,
