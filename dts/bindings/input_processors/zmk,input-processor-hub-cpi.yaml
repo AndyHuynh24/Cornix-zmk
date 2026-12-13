@@ -1,4 +1,4 @@
-description: Scale X/Y movement by the sensitivity set with the keyboard's knob (keeps the remainder).
+description: Scale X/Y movement by the scroll speed set with the keyboard's knob (keeps the remainder).
 
 compatible: "zmk,input-processor-hub-cpi"
 

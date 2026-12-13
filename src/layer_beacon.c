@@ -3,7 +3,7 @@
  * levels, in a tiny non-connectable Bluetooth advertisement, so the trackball hub can show them
  * on its screen without being paired or connected to the keyboard.
  *   payload: manufacturer data 0xFFFF 'E' 'S' 'H' <name, up to 7 chars> 0x00 <left %> <right %>
- *            <ball sensitivity / 50>
+ *            <cursor sensitivity / 50> <scroll speed / 10 %>
  *            (battery 0xFF = not known yet)
  *   fast (20 ms) for 1.5 s after a layer change, then slow (500 ms) as a keep-alive.
  *   Battery numbers ride along in the same broadcast and are refreshed only every
@@ -31,11 +31,12 @@
 #define BATT_UNKNOWN 0xFF
 
 static struct bt_le_ext_adv *adv;
-static uint8_t mfg[2 + 3 + 7 + 1 + 2 + 1] = {0xFF, 0xFF, 'E', 'S', 'H'};
+static uint8_t mfg[2 + 3 + 7 + 1 + 2 + 2] = {0xFF, 0xFF, 'E', 'S', 'H'};
 static uint8_t mfg_len = 5;
 static bool fast;
 static bool scroll_on;     /* the broadcast says SCROLL (held, or locked with the scroll lock key) */
 static uint8_t cpi_steps = BALL_CPI_BASE / BALL_CPI_STEP;   /* set with the left knob */
+static uint8_t scroll_steps = BALL_SCROLL_BASE / BALL_SCROLL_STEP;   /* scroll speed key + left knob */
 
 /* what the broadcast currently says (only changed by the battery refresh) */
 static uint8_t sent_left = BATT_UNKNOWN, sent_right = BATT_UNKNOWN;
@@ -66,7 +67,8 @@ static void fill_payload(void) {
     mfg[5 + n + 1] = sent_left;
     mfg[5 + n + 2] = sent_right;
     mfg[5 + n + 3] = cpi_steps;
-    mfg_len = 5 + n + 4;
+    mfg[5 + n + 4] = scroll_steps;
+    mfg_len = 5 + n + 5;
 }
 
 static int restart(uint16_t interval) {
@@ -122,20 +124,32 @@ static void awake_cb(struct k_work *w) {
 }
 static K_WORK_DELAYABLE_DEFINE(awake_work, awake_cb);
 
-/* ---- ball sensitivity: kept here (and in flash), the ball follows the broadcast ---- */
+/* ---- cursor sensitivity and scroll speed: kept here (and in flash), the ball follows the broadcast ---- */
 static void cpi_save_cb(struct k_work *w) {
     settings_save_one("ball_cpi/steps", &cpi_steps, sizeof(cpi_steps));
+    settings_save_one("ball_cpi/scroll", &scroll_steps, sizeof(scroll_steps));
 }
 static K_WORK_DELAYABLE_DEFINE(cpi_save_work, cpi_save_cb);
 
-void ball_cpi_step(int steps) {
-    int v = CLAMP(cpi_steps + steps, BALL_CPI_MIN / BALL_CPI_STEP, BALL_CPI_MAX / BALL_CPI_STEP);
-    if (v != cpi_steps) {
-        cpi_steps = v;
+static void set_steps(uint8_t *value, int v) {
+    if (v != *value) {
+        *value = v;
         k_work_reschedule(&cpi_save_work, K_SECONDS(5));
     }
     k_work_reschedule(&update_work, K_NO_WAIT);
 }
+
+static int cpi_clamp(int v) {
+    return CLAMP(v, BALL_CPI_MIN / BALL_CPI_STEP, BALL_CPI_MAX / BALL_CPI_STEP);
+}
+
+static int scroll_clamp(int v) {
+    return CLAMP(v, BALL_SCROLL_MIN / BALL_SCROLL_STEP, BALL_SCROLL_MAX / BALL_SCROLL_STEP);
+}
+
+void ball_cpi_step(int steps) { set_steps(&cpi_steps, cpi_clamp(cpi_steps + steps)); }
+
+void ball_scroll_step(int steps) { set_steps(&scroll_steps, scroll_clamp(scroll_steps + steps)); }
 
 static int cpi_load_cb(const char *name, size_t len, settings_read_cb read_cb, void *cb_arg) {
     uint8_t v;
@@ -146,7 +160,11 @@ static int cpi_load_cb(const char *name, size_t len, settings_read_cb read_cb, v
     if (err < 0) {
         return err;
     }
-    cpi_steps = CLAMP(v, BALL_CPI_MIN / BALL_CPI_STEP, BALL_CPI_MAX / BALL_CPI_STEP);
+    if (!strcmp(name, "scroll")) {
+        scroll_steps = scroll_clamp(v);
+    } else {
+        cpi_steps = cpi_clamp(v);
+    }
     return 0;
 }
 SETTINGS_STATIC_HANDLER_DEFINE(ball_cpi, "ball_cpi", NULL, cpi_load_cb, NULL, NULL);

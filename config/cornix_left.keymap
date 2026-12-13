@@ -14,14 +14,15 @@
  *     hold A + roll = scroll up/down, hold Q + roll = scroll sideways
  *     hold W + roll = next / previous tab
  *     hold G + roll = right/left desktop, up = Mission Control, down = Finder
- * SCROLL LOCK (right half, middle small key): press = the ball only scrolls until pressed again, for
+ * SCROLL LOCK (right half, last small key): press = the ball only scrolls until pressed again, for
  *   reading PDFs. Typing works as usual; CONTROL + Q / W / G still work while held.
- * Knobs: left = trackball sensitivity (shown on the ball's screen; the left hand is free while the
+ * SCROLL SPEED (right half, middle small key): hold + turn the left knob = how fast the ball scrolls
+ * Knobs: left = cursor sensitivity (shown on the ball's screen; the left hand is free while the
  *   right one rolls), right = volume, press = mute (hold CONTROL: right = sideways scroll)
  *
  * Mac is the default (BASE). Bottom row, left to right:
  *   small keys: Cmd, Option, Control | thumbs: Cmd, CONTROL layer, SETTING (tap = Option)
- *   thumbs: NUMPAD, Space/NUMBER, Control | small keys: Option, SCROLL LOCK
+ *   thumbs: NUMPAD, Space/NUMBER, Control | small keys: Option, SCROLL SPEED, SCROLL LOCK
  * WINDOWS (SETTING + V to toggle) swaps the modifiers: Cmd -> Ctrl, Option -> Alt,
  *   Control -> Win. CONTROL / NUMBER / NUMPAD / SETTING get the same swap through the
  *   hidden "~WIN" layer.
@@ -58,6 +59,18 @@
             #sensor-binding-cells = <0>;
             bindings = <&ball_cpi 1>, <&ball_cpi (-1)>;
         };
+
+        /* scroll speed key + left knob: the ball's scroll speed, 10 % per click */
+        ball_scroll: ball_scroll {
+            compatible = "zmk,behavior-ball-cpi";
+            #binding-cells = <1>;
+            scroll;
+        };
+        scroll_speed_knob: scroll_speed_knob {
+            compatible = "zmk,behavior-sensor-rotate";
+            #sensor-binding-cells = <0>;
+            bindings = <&ball_scroll 1>, <&ball_scroll (-1)>;
+        };
     };
 };
 
@@ -74,6 +87,7 @@
 #define TABS   10
 #define DESK   11
 #define HSCRL  12
+#define SPEED  13
 
 /* WINDOWS on + a layer that has Cmd on the thumbs -> ~WIN swaps those thumbs to Ctrl */
 / {
@@ -101,7 +115,7 @@
 &kp TAB    &kp Q   &kp W   &kp E      &kp R      &kp T                                &kp Y      &kp U          &kp I      &kp O    &kp P     &kp MINUS
 &kp CAPS   &kp A   &kp S   &kp D      &kp F      &kp G                                &kp H      &kp J          &kp K      &kp L    &kp SEMI  &kp RET
 &kp LSHFT  &kp Z   &kp X   &kp C      &kp V      &kp B         &kp CAPS  &kp K_MUTE   &kp N      &kp M          &kp COMMA  &kp DOT  &kp FSLH  &kp RSHIFT
-&kp LCMD  &kp LALT  &kp LCTRL  &kp LCMD  &mo CTROL  &lt SETTG LALT                 &mo NUMPD  &lt NUMBR SPACE &kp RCTRL  &kp RALT  &tog SCROLL  &tog SCROLL
+&kp LCMD  &kp LALT  &kp LCTRL  &kp LCMD  &mo CTROL  &lt SETTG LALT                 &mo NUMPD  &lt NUMBR SPACE &kp RCTRL  &kp RALT  &mo SPEED  &tog SCROLL
             >;
             sensor-bindings =
                 <&cpi_knob>,   /* clockwise = faster ball */
@@ -235,6 +249,21 @@
 &trans  &trans  &trans  &trans  &trans  &trans          &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
 &trans  &trans  &trans  &trans  &trans  &trans                          &trans  &trans  &trans  &trans  &trans  &trans
             >;
+        };
+
+        scroll_speed_layer {
+            display-name = "~SPEED";
+            //  held with the scroll speed key: only the left knob changes. '~' = the ball never sees this
+            //  layer, so it keeps scrolling (or not) exactly as before
+            bindings = <
+&trans  &trans  &trans  &trans  &trans  &trans                          &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans                          &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans          &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans                          &trans  &trans  &trans  &trans  &trans  &trans
+            >;
+            sensor-bindings =
+                <&scroll_speed_knob>,
+                <&inc_dec_kp C_VOLUME_UP C_VOLUME_DOWN>;
         };
     };
 };

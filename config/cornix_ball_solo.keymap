@@ -43,8 +43,8 @@
         enable-eager-mode;
         stroke-size = <280>;          /* raw ball travel per swipe (~9 mm, was ~2x); bigger = less sensitive */
         gesture-cooldown-ms = <350>;  /* pause before the next swipe counts */
-        desk_right { pattern = <GESTURE_RIGHT>; bindings = <&kp LC(RIGHT)>; };
-        desk_left  { pattern = <GESTURE_LEFT>;  bindings = <&kp LC(LEFT)>;  };
+        desk_right { pattern = <GESTURE_RIGHT>; bindings = <&kp LC(LEFT)>;  };   /* roll right = desktop on the left */
+        desk_left  { pattern = <GESTURE_LEFT>;  bindings = <&kp LC(RIGHT)>; };
         desk_up    { pattern = <GESTURE_UP>;    bindings = <&kp LC(UP)>;    };
         desk_down  { pattern = <GESTURE_DOWN>;  bindings = <&kp F16>;  };   /* Karabiner: F16 -> open Finder */
     };

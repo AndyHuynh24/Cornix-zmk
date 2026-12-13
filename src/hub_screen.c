@@ -97,7 +97,7 @@ static int right_battery(void) {
 static lv_obj_t *lbl_bt, *bt_dot, *lbl_layer, *layer_box;
 static char shown_layer[8];
 static lv_obj_t *lbl_cpi;
-static lv_obj_t *cpi_panel, *cpi_num, *cpi_fill;   /* full screen, only while the knob turns */
+static lv_obj_t *cpi_panel, *cpi_cap, *cpi_num, *cpi_fill;   /* full screen, only while the knob turns */
 #define CPI_BAR_W 124
 #if IS_ENABLED(CONFIG_ZMK_HUB_LAYER_BEACON_RX)
 static char remote_layer[8];
@@ -332,9 +332,11 @@ lv_obj_t *zmk_display_status_screen(void) {
     lv_obj_set_pos(cpi_panel, 0, 0);
     lv_obj_set_size(cpi_panel, 128, 64);
     lv_obj_clear_flag(cpi_panel, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_t *cpi_cap = lv_label_create(cpi_panel);
+    cpi_cap = lv_label_create(cpi_panel);
     lv_label_set_text(cpi_cap, "SENSITIVITY");
-    lv_obj_align(cpi_cap, LV_ALIGN_TOP_MID, 0, 0);
+    lv_obj_set_width(cpi_cap, 128);
+    lv_obj_set_style_text_align(cpi_cap, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(cpi_cap, 0, 0);
     cpi_num = lv_label_create(cpi_panel);
     lv_obj_set_style_text_font(cpi_num, &lv_font_montserrat_28, 0);
     lv_obj_set_width(cpi_num, 128);
@@ -412,13 +414,27 @@ static void cpi_hide_cb(struct k_work *w) {
 }
 static K_WORK_DELAYABLE_DEFINE(cpi_hide_work, cpi_hide_cb);
 
+static bool show_scroll;   /* the knob is setting the scroll speed, not the cursor */
+
 static void cpi_show_cb(struct k_work *w) {
     if (!cpi_panel) {
         return;
     }
-    int cpi = hub_cpi_get();
-    lv_label_set_text_fmt(cpi_num, "%d", cpi);
-    lv_obj_set_width(cpi_fill, MAX(2, CPI_BAR_W * (cpi - BALL_CPI_MIN) / (BALL_CPI_MAX - BALL_CPI_MIN)));
+    int v, min, max;
+    if (show_scroll) {
+        v = hub_scroll_get();
+        min = BALL_SCROLL_MIN;
+        max = BALL_SCROLL_MAX;
+        lv_label_set_text(cpi_cap, "SCROLL SPEED");
+        lv_label_set_text_fmt(cpi_num, "%d%%", v);
+    } else {
+        v = hub_cpi_get();
+        min = BALL_CPI_MIN;
+        max = BALL_CPI_MAX;
+        lv_label_set_text(cpi_cap, "SENSITIVITY");
+        lv_label_set_text_fmt(cpi_num, "%d", v);
+    }
+    lv_obj_set_width(cpi_fill, MAX(2, CPI_BAR_W * (v - min) / (max - min)));
     lv_obj_clear_flag(cpi_panel, LV_OBJ_FLAG_HIDDEN);
     screen_ball_active(true);        /* wake the screen if it was resting */
     k_work_reschedule_for_queue(zmk_display_work_q(), &cpi_hide_work, K_MSEC(CPI_SHOW_MS));
@@ -432,6 +448,19 @@ static void remote_cpi(int cpi) {
     synced = true;
     hub_cpi_set(cpi);
     if (turned && zmk_display_is_initialized()) {
+        show_scroll = false;
+        k_work_submit_to_queue(zmk_display_work_q(), &cpi_show_work);
+    }
+}
+
+/* scroll speed from the keyboard's broadcast */
+static void remote_scroll(int percent) {
+    static bool synced;
+    bool turned = synced && percent != hub_scroll_get();
+    synced = true;
+    hub_scroll_set(percent);
+    if (turned && zmk_display_is_initialized()) {
+        show_scroll = true;
         k_work_submit_to_queue(zmk_display_work_q(), &cpi_show_work);
     }
 }
@@ -488,9 +517,9 @@ static void mode_cb(struct k_work *w) {
 static K_WORK_DEFINE(mode_work, mode_cb);
 
 static bool parse_ad(struct bt_data *d, void *user) {
-    /* 0xFFFF 'E' 'S' 'H' <name, max 7> [0x00 <left %> <right %> [<sensitivity / 50>]]
+    /* 0xFFFF 'E' 'S' 'H' <name, max 7> [0x00 <left %> <right %> [<sensitivity / 50> [<scroll speed / 10 %>]]]
        (battery 0xFF = unknown) */
-    if (d->type == BT_DATA_MANUFACTURER_DATA && d->data_len >= 5 && d->data_len <= 16 &&
+    if (d->type == BT_DATA_MANUFACTURER_DATA && d->data_len >= 5 && d->data_len <= 17 &&
         d->data[0] == 0xFF && d->data[1] == 0xFF && d->data[2] == 'E' && d->data[3] == 'S' &&
         d->data[4] == 'H') {
         const uint8_t *pl = &d->data[5];
@@ -515,6 +544,12 @@ static bool parse_ad(struct bt_data *d, void *user) {
             int cpi = pl[name_len + 3] * BALL_CPI_STEP;
             if (cpi >= BALL_CPI_MIN && cpi <= BALL_CPI_MAX) {
                 remote_cpi(cpi);
+            }
+        }
+        if (name_len + 5 <= n && pl[name_len] == 0) {
+            int percent = pl[name_len + 4] * BALL_SCROLL_STEP;
+            if (percent >= BALL_SCROLL_MIN && percent <= BALL_SCROLL_MAX) {
+                remote_scroll(percent);
             }
         }
         memcpy(remote_layer, buf, sizeof(buf));

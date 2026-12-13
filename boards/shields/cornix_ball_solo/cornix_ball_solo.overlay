@@ -28,12 +28,13 @@
         #input-processor-cells = <0>;
         keycode = <F20>;
         hold-ms = <700>;
-        /* how far the ball must roll before mouse mode starts (30 = about 1 mm), so table bumps and
+        /* how far the ball must roll before mouse mode starts (45 = about 1.4 mm), so table bumps and
            brushes while typing are ignored. Bigger = harder to start. Once on, any movement counts */
-        start-distance = <30>;
+        start-distance = <45>;
     };
 
-    /* scroll speed follows the sensitivity set with the keyboard's left knob (zip_accel does the cursor) */
+    /* scroll speed set on the keyboard: hold the scroll speed key + turn the left knob (the knob alone
+       sets the cursor, inside zip_accel) */
     zip_hub_cpi: zip_hub_cpi {
         compatible = "zmk,input-processor-hub-cpi";
         #input-processor-cells = <0>;
