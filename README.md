@@ -30,20 +30,22 @@ Mac is the default; SETTING (hold left inner thumb) + V toggles WINDOWS (Cmd -> 
 | left middle thumb (CONTROL) | + W | next / previous tab |
 | left middle thumb (CONTROL) | + G | desktops: left/right, up = Mission Control, down = Finder |
 
-Clicks after rolling the ball (, / . / right Option) need the Karabiner rule in mac/.
+Clicks after rolling the ball (F / D / R) need the Karabiner rule in mac/.
 
 Scroll lock: the last small key on the right half switches the ball to scrolling only, until you press it
 again (for reading). The ball's screen says SCROLL while it is on. Keeps the keyboard awake for up to 3 hours.
 
-Knobs: left = cursor sensitivity, right = volume (press = mute; hold CONTROL: sideways scroll).
-The sensitivity goes from 400 to 1600 CPI in steps of 50 (800 = the tuned speed), changes only the
-cursor, and shows large on the ball's screen while you turn. Hold the middle small key on the right half and
-turn the left knob for the scroll speed: 20 to 300 % in steps of 10 (100 = the tuned speed). Limits: src/ball_cpi.h.
+Click keys: the first two small keys on the right half = left click and right click, any time.
+
+Knobs: left = scroll the page up/down, right = volume (press = mute; hold CONTROL: right = sideways scroll).
+Hold SETTING (left inner thumb) and turn: left knob = ball cursor speed (400 to 1600 CPI in steps of 50,
+800 = the tuned speed), right knob = ball scroll speed (20 to 300 % in steps of 10, 100 = the tuned speed).
+The value shows large on the ball's screen while you turn. Limits: src/ball_cpi.h.
 
 ## Tuning (hub)
 - Cursor speed / acceleration: `cpi` and `zip_accel` in boards/shields/cornix_ball/cornix_ball.overlay
 - Wrong direction: `invert-x;` / `invert-y;` / `swap-xy;` there
-- Mouse mode (, / . / right Option click) starts from table bumps / is hard to start: `start-distance` in
+- Mouse mode (F / D / R click) starts from table bumps / is hard to start: `start-distance` in
   boards/shields/cornix_ball_solo/cornix_ball_solo.overlay (bigger = needs a bigger first roll);
   how long it stays on after the ball stops: `hold-ms` there
 - Update rate: the ball says it is a mouse (`CONFIG_BT_DEVICE_APPEARANCE=962`) so macOS allows 7.5 ms per
