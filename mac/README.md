@@ -9,12 +9,12 @@ Pair ESHHHH (keyboard) and ESH's Bóng (ball) as two devices.
    ball does scroll / swipes itself now, and they turned a, s, g into other keys after rolling.)
 2. Devices: turn ON "Modify events" for ESHHHH and ESH's Bóng (every entry).
 3. Ball swipe down sends F16; the rule runs `open -a Finder` (no Spotlight typing).
-4. The click keys only work on the Cornix, never on the MacBook's own keyboard. If F / D / R
+4. The click keys only work on the Cornix, never on the MacBook's own keyboard. If , / . / right Option
    ever keep clicking while typing on the Cornix (the ball dropped out mid-roll), roll the ball
    once, or quit and reopen Karabiner-Elements.
 
 ## Mouse keys (roll the ball, Karabiner rule above)
-F = left click, D = right click, R = middle click
+, = left click, . = right click, right Option (first small key on the right half) = middle click
 They stay on for 0.7 s after the ball stops, and every click starts the 0.7 s again (the two 700 in
 esh_bong_rule.json per click key), so you can keep clicking on one spot. Needs Karabiner 15.6 or newer.
 

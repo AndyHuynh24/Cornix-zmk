@@ -1,5 +1,5 @@
 {
-  "description": "ESH's Bóng trackball: after rolling the ball, F / D / R on the Cornix = left / right / middle click (never the MacBook keyboard), each click keeps them on 0.7 s longer; F16 from the ball opens Finder",
+  "description": "ESH's Bóng trackball: after rolling the ball, , / . / right Option on the Cornix = left / right / middle click (never the MacBook keyboard), each click keeps them on 0.7 s longer; F16 from the ball opens Finder",
   "manipulators": [
     {
       "type": "basic",
@@ -45,7 +45,7 @@
         }
       ],
       "from": {
-        "key_code": "f",
+        "key_code": "comma",
         "modifiers": {
           "optional": [
             "any"
@@ -89,7 +89,7 @@
         }
       ],
       "from": {
-        "key_code": "d",
+        "key_code": "period",
         "modifiers": {
           "optional": [
             "any"
@@ -133,7 +133,7 @@
         }
       ],
       "from": {
-        "key_code": "r",
+        "key_code": "right_option",
         "modifiers": {
           "optional": [
             "any"

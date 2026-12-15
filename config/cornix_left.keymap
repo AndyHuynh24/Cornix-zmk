@@ -9,7 +9,7 @@
  * Trackball = separate Bluetooth mouse (hub_standalone). This half broadcasts its layer;
  * the hub listens and does scroll / swipes itself (no Mac app needed).
  *   MOUSE (roll the ball with the Karabiner rule): clicks only
- *     F = left click, D = right click, R = middle click
+ *     , = left click, . = right click, right Option (first small key on the right) = middle click
  *   CONTROL (hold LEFT MIDDLE thumb): arrows / Home / End ... plus what the ball does:
  *     hold A + roll = scroll up/down, hold Q + roll = scroll sideways
  *     hold W + roll = next / previous tab
@@ -202,12 +202,12 @@
 
         mouse_layer {
             display-name = "MOUSE";
-            //  clicks only: F = left click, D = right click, R = middle click (everything else = BASE)
+            //  clicks only: , = left click, . = right click, right Option = middle click (everything else = BASE)
             bindings = <
-&trans  &trans  &trans  &trans     &mkp MCLK  &trans                          &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &trans  &mkp RCLK  &mkp LCLK  &trans                          &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &trans  &trans     &trans     &trans          &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &trans  &trans     &trans     &trans                          &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans                          &trans  &trans  &trans     &trans     &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans                          &trans  &trans  &trans     &trans     &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans          &trans  &trans  &trans  &trans  &mkp LCLK  &mkp RCLK  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans                          &trans  &trans  &trans  &mkp MCLK  &trans  &trans
             >;
         };
 

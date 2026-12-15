@@ -30,7 +30,7 @@ Mac is the default; SETTING (hold left inner thumb) + V toggles WINDOWS (Cmd -> 
 | left middle thumb (CONTROL) | + W | next / previous tab |
 | left middle thumb (CONTROL) | + G | desktops: left/right, up = Mission Control, down = Finder |
 
-Clicks after rolling the ball (F / D / R) need the Karabiner rule in mac/.
+Clicks after rolling the ball (, / . / right Option) need the Karabiner rule in mac/.
 
 Scroll lock: the last small key on the right half switches the ball to scrolling only, until you press it
 again (for reading). The ball's screen says SCROLL while it is on. Keeps the keyboard awake for up to 3 hours.
@@ -43,7 +43,7 @@ turn the left knob for the scroll speed: 20 to 300 % in steps of 10 (100 = the t
 ## Tuning (hub)
 - Cursor speed / acceleration: `cpi` and `zip_accel` in boards/shields/cornix_ball/cornix_ball.overlay
 - Wrong direction: `invert-x;` / `invert-y;` / `swap-xy;` there
-- Mouse mode (F / D / R click) starts from table bumps / is hard to start: `start-distance` in
+- Mouse mode (, / . / right Option click) starts from table bumps / is hard to start: `start-distance` in
   boards/shields/cornix_ball_solo/cornix_ball_solo.overlay (bigger = needs a bigger first roll);
   how long it stays on after the ball stops: `hold-ms` there
 - Update rate: the ball says it is a mouse (`CONFIG_BT_DEVICE_APPEARANCE=962`) so macOS allows 7.5 ms per
