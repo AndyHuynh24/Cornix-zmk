@@ -7,7 +7,8 @@
  * own events are blanked out here (they carry on as nothing), and the turned report is sent again
  * as two events (REL_MISC = new x, REL_DIAL = new y). Those come back through the processors; this
  * one turns them into plain x / y and lets them through. Put it first in every list of
- * input-processors. That doubles the traffic in the input queue, so cornix_ball.conf makes it bigger.
+ * input-processors. With CONFIG_INPUT_MODE_SYNCHRONOUS (cornix_ball.conf) the two new events are
+ * handled at once, inside this call, so no queue and no delay.
  */
 #define DT_DRV_COMPAT zmk_input_processor_rotate
 
