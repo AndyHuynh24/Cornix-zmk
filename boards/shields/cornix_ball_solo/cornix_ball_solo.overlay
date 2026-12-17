@@ -26,13 +26,12 @@
                 <&xiao_d 4 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;   /* C black */
     };
 
-    /* WIRING TEST: every wire pair, both directions, as its own key (see the keymap).
-       RC(drive, sense), A = white 0, B = red 1, C = black 2 */
+    /* RC(drive, sense), A = 0, B = 1, C = 2 */
     macropad_transform: macropad_transform {
         compatible = "zmk,matrix-transform";
         rows = <3>;
         columns = <3>;
-        map = <RC(0,1) RC(1,0) RC(0,2) RC(2,0) RC(1,2) RC(2,1)>;
+        map = <RC(0,1) RC(1,0) RC(0,2) RC(2,0) RC(1,2)>;   /* K1..K5 */
     };
 
     /* holds F20 while the ball moves (+0.7 s) -> Karabiner turns F/D/R into mouse keys */

@@ -68,30 +68,28 @@
 
         mouse_layer {
             display-name = "MOUSE";
-            /* WIRING TEST, each key = the wires it joins (drive -> sense):
-               F13 white->red  F14 red->white  F15 white->black
-               F18 black->white  F17 red->black  F19 black->red   (no F16: Karabiner opens Finder) */
-            bindings = <&kp F13 &kp F14 &kp F15 &kp F18 &kp F17 &kp F19>;
+            /*            K1       K2       K3       K4       K5      */
+            bindings = <&kp F13 &kp F14 &kp F15 &kp F16 &kp F17>;
         };
 
         scroll_layer {
             display-name = "SCROLL";
-            bindings = <&trans &trans &trans &trans &trans &trans>;
+            bindings = <&trans &trans &trans &trans &trans>;
         };
 
         desktop_layer {
             display-name = "DESKTOP";
-            bindings = <&trans &trans &trans &trans &trans &trans>;
+            bindings = <&trans &trans &trans &trans &trans>;
         };
 
         tabs_layer {
             display-name = "TABS";
-            bindings = <&trans &trans &trans &trans &trans &trans>;
+            bindings = <&trans &trans &trans &trans &trans>;
         };
 
         hscroll_layer {
             display-name = "HSCROLL";
-            bindings = <&trans &trans &trans &trans &trans &trans>;
+            bindings = <&trans &trans &trans &trans &trans>;
         };
     };
 };
