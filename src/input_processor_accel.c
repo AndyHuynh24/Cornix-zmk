@@ -33,25 +33,7 @@ struct accel_data {
     uint32_t seen_seq;       /* last zip_rotate report whose speed was taken */
 };
 
-/* new speed sample (counts in this report, time since the last one) -> gain for this report */
-static void take_speed(const struct accel_config *c, struct accel_data *d, int32_t dx, int32_t dy,
-                       int64_t now) {
-    int64_t dt = now - d->last_sync;
-    if (dt < 500) {
-        dt = 500;
-    }
-    int32_t mag = isqrt(dx * dx + dy * dy);
-    int32_t v = (int32_t)(mag * 1000000LL / dt); /* counts per second */
-    if (d->fresh) {
-        /* starting from rest: no easing in from zero, or the cursor lags behind the ball */
-        d->speed = v;
-        d->fresh = false;
-    } else {
-        d->speed = (d->speed * (100 - c->smooth) + v * c->smooth) / 100;
-    }
-    d->factor = gain(c, d->speed);
-    d->last_sync = now;
-}
+
 
 static int32_t isqrt(int32_t v) {
     if (v <= 0) {
@@ -100,6 +82,26 @@ static int32_t gain(const struct accel_config *c, int32_t speed_cps) {
     return (int32_t)(f * c->sens / 10.0f + 0.5f);   /* sens x1000 -> percent */
 }
 
+/* new speed sample (counts in this report, time since the last one) -> gain for this report */
+static void take_speed(const struct accel_config *c, struct accel_data *d, int32_t dx, int32_t dy,
+                       int64_t now) {
+    int64_t dt = now - d->last_sync;
+    if (dt < 500) {
+        dt = 500;
+    }
+    int32_t mag = isqrt(dx * dx + dy * dy);
+    int32_t v = (int32_t)(mag * 1000000LL / dt); /* counts per second */
+    if (d->fresh) {
+        /* starting from rest: no easing in from zero, or the cursor lags behind the ball */
+        d->speed = v;
+        d->fresh = false;
+    } else {
+        d->speed = (d->speed * (100 - c->smooth) + v * c->smooth) / 100;
+    }
+    d->factor = gain(c, d->speed);
+    d->last_sync = now;
+}
+
 static int accel_handle_event(const struct device *dev, struct input_event *ev, uint32_t p1,
                               uint32_t p2, struct zmk_input_processor_state *state) {
     const struct accel_config *c = dev->config;
@@ -135,9 +137,12 @@ static int accel_handle_event(const struct device *dev, struct input_event *ev, 
         d->dy += ev->value;
     }
 
+    /* nearest whole pixel, leftover kept (+-half a pixel): a slow roll moves the cursor as soon as
+       half a pixel is reached, not a full one */
+    const int32_t one = 100 * BALL_CPI_BASE;
     int32_t total = ev->value * d->factor * hub_cpi_get() + *rem;
-    int32_t out = total / (100 * BALL_CPI_BASE);
-    *rem = total - out * (100 * BALL_CPI_BASE);
+    int32_t out = (total >= 0 ? total + one / 2 : total - one / 2) / one;
+    *rem = total - out * one;
     ev->value = out;
 
     if (ev->sync) {

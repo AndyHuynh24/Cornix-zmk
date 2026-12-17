@@ -71,10 +71,12 @@ static bool bt_queue_busy(void) {
 static void send_paced(const struct device *dev) {
     const struct rotate_config *c = dev->config;
     struct rotate_data *d = dev->data;
-    int32_t ox = (int32_t)d->px;
-    int32_t oy = (int32_t)d->py;
+    /* nearest whole count (not rounded down): 0.96 of a count goes out now as 1, not with the next
+       count; the leftover (+-0.5) stays for later, so the total stays exact. Slow rolls react at once. */
+    int32_t ox = (int32_t)lroundf(d->px);
+    int32_t oy = (int32_t)lroundf(d->py);
     if (ox == 0 && oy == 0) {
-        return;   /* under one count: keep it for later */
+        return;   /* under half a count: keep it for later */
     }
     int64_t now = now_us();
     if (now - d->next_due_us > c->min_interval_us) {
