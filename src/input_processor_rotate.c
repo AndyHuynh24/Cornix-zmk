@@ -9,6 +9,11 @@
  * inside this call (not back into the input queue, which made the cursor stall and jump), then
  * through the processors again; this one turns them into plain x / y and lets them through.
  * Put it first in every list of input-processors.
+ *
+ * Pacing: the sensor reads every 4 ms, Bluetooth carries one report per 7.5 ms. Readings are added
+ * up here and sent at most once per min-interval-us, and only while ZMK's Bluetooth mouse queue is
+ * empty, so reports never pile up there (a pile-up = the cursor trails behind, then catches up).
+ * Motion left over when the ball stops goes out on the next slot (a timer nudges the input queue).
  */
 #define DT_DRV_COMPAT zmk_input_processor_rotate
 
@@ -21,15 +26,24 @@
 
 #define CODE_NEW_X INPUT_REL_MISC
 #define CODE_NEW_Y INPUT_REL_DIAL
+#define CODE_FLUSH INPUT_REL_RESERVED   /* timer: send what is left */
+
+/* ZMK's Bluetooth mouse report queue (hog.c); weak, so a build without Bluetooth still links */
+extern struct k_msgq zmk_hog_mouse_msgq __attribute__((weak));
 
 struct rotate_config {
     int32_t angle_deg;
+    int32_t min_interval_us;
 };
 
 struct rotate_data {
+    const struct device *dev;
+    const struct device *src;   /* the sensor (for the timer's nudge) */
     float cos_a, sin_a;
-    int32_t dx, dy;   /* this report, until sync */
-    float rem_x, rem_y;
+    int32_t dx, dy;             /* this sensor reading, until sync */
+    float px, py;               /* turned motion not sent yet (whole counts + fraction) */
+    int64_t next_due_us;
+    struct k_work_delayable flush_work;
 };
 
 /* hand an event to the input listeners now, the way Zephyr does when it takes one off its queue */
@@ -41,6 +55,50 @@ static void deliver(const struct device *dev, uint16_t code, int32_t value, bool
         if (cb->dev == NULL || cb->dev == dev) {
             cb->callback(&evt, cb->user_data);
         }
+    }
+}
+
+static int64_t now_us(void) { return k_ticks_to_us_floor64(k_uptime_ticks()); }
+
+static bool bt_queue_busy(void) {
+    return &zmk_hog_mouse_msgq != NULL && k_msgq_num_used_get(&zmk_hog_mouse_msgq) > 0;
+}
+
+/* send the motion added up so far, if its slot has come; else make sure the timer will */
+static void send_paced(const struct device *dev) {
+    const struct rotate_config *c = dev->config;
+    struct rotate_data *d = dev->data;
+    int32_t ox = (int32_t)d->px;
+    int32_t oy = (int32_t)d->py;
+    if (ox == 0 && oy == 0) {
+        return;   /* under one count: keep it for later */
+    }
+    int64_t now = now_us();
+    if (now - d->next_due_us > c->min_interval_us) {
+        d->next_due_us = now;   /* after a pause: the next slot is now */
+    }
+    if (now < d->next_due_us || bt_queue_busy()) {
+        int64_t wait = MAX(d->next_due_us - now, 1000);
+        k_work_reschedule(&d->flush_work, K_USEC(wait));
+        return;
+    }
+    d->next_due_us += c->min_interval_us;
+    d->px -= ox;
+    d->py -= oy;
+    if (ox != 0) {
+        deliver(d->src, CODE_NEW_X, ox, oy == 0);
+    }
+    if (oy != 0) {
+        deliver(d->src, CODE_NEW_Y, oy, true);
+    }
+}
+
+/* timer: ask the input thread (where all of this runs) to send the rest */
+static void flush_cb(struct k_work *w) {
+    struct k_work_delayable *dw = k_work_delayable_from_work(w);
+    struct rotate_data *d = CONTAINER_OF(dw, struct rotate_data, flush_work);
+    if (d->src) {
+        input_report(d->src, INPUT_EV_REL, CODE_FLUSH, 0, true, K_NO_WAIT);
     }
 }
 
@@ -59,6 +117,13 @@ static int rotate_handle_event(const struct device *dev, struct input_event *ev,
     }
     if (ev->code == CODE_NEW_Y) {
         ev->code = INPUT_REL_Y;
+        return ZMK_INPUT_PROC_CONTINUE;
+    }
+    if (ev->code == CODE_FLUSH) {
+        ev->code = CODE_NEW_X;   /* blank: nothing for the processors after this one */
+        ev->value = 0;
+        ev->sync = false;
+        send_paced(dev);
         return ZMK_INPUT_PROC_CONTINUE;
     }
     if (ev->code != INPUT_REL_X && ev->code != INPUT_REL_Y) {
@@ -83,26 +148,19 @@ static int rotate_handle_event(const struct device *dev, struct input_event *ev,
         return ZMK_INPUT_PROC_CONTINUE;   /* wait for the other axis of this report */
     }
 
-    float x = d->dx * d->cos_a - d->dy * d->sin_a + d->rem_x;
-    float y = d->dx * d->sin_a + d->dy * d->cos_a + d->rem_y;
+    d->px += d->dx * d->cos_a - d->dy * d->sin_a;
+    d->py += d->dx * d->sin_a + d->dy * d->cos_a;
     d->dx = d->dy = 0;
-    int32_t ox = (int32_t)x;
-    int32_t oy = (int32_t)y;
-    d->rem_x = x - ox;
-    d->rem_y = y - oy;
-
-    if (ox != 0) {
-        deliver(ev->dev, CODE_NEW_X, ox, oy == 0);
-    }
-    if (oy != 0) {
-        deliver(ev->dev, CODE_NEW_Y, oy, true);
-    }
+    d->src = ev->dev;
+    send_paced(dev);
     return ZMK_INPUT_PROC_CONTINUE;
 }
 
 static int rotate_init(const struct device *dev) {
     const struct rotate_config *c = dev->config;
     struct rotate_data *d = dev->data;
+    d->dev = dev;
+    k_work_init_delayable(&d->flush_work, flush_cb);
     float a = c->angle_deg * 3.14159265f / 180.0f;
     d->cos_a = cosf(a);
     d->sin_a = sinf(a);
@@ -117,6 +175,7 @@ static const struct zmk_input_processor_driver_api rotate_api = {
     static struct rotate_data rotate_data_##n;                                                     \
     static const struct rotate_config rotate_config_##n = {                                        \
         .angle_deg = DT_INST_PROP(n, angle_deg),                                                   \
+        .min_interval_us = DT_INST_PROP(n, min_interval_us),                                       \
     };                                                                                             \
     DEVICE_DT_INST_DEFINE(n, rotate_init, NULL, &rotate_data_##n, &rotate_config_##n, POST_KERNEL, \
                           CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, &rotate_api);

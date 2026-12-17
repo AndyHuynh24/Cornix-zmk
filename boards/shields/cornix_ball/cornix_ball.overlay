@@ -82,6 +82,9 @@
         /* never nap (ZMK idle is switched off in cornix_ball.conf, only the screen rests):
            no "wait before it moves" after a short pause. Driver author's own option. */
         force-awake;
+        /* read the ball every 4 ms instead of 8 (Bluetooth sends every 7.5 ms: with 8 ms every 16th
+           slot had nothing new = a small hitch every ~120 ms). zip_rotate paces the reports. */
+        force-awake-4ms-mode;
     };
 };
 

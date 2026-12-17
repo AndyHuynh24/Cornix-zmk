@@ -22,7 +22,7 @@ struct accel_config {
 struct accel_data {
     int32_t dx, dy;          /* motion of the current report */
     int32_t speed;           /* smoothed speed, counts per second */
-    int64_t last_sync;       /* time of the last report (ms) */
+    int64_t last_sync;       /* time of the last report (us) */
     int32_t rem_x, rem_y;    /* fractional remainders (x100 x BALL_CPI_BASE) */
     int32_t factor;          /* gain in percent used for the current report */
     bool fresh;              /* first report after a rest: take its speed as-is */
@@ -84,14 +84,15 @@ static int accel_handle_event(const struct device *dev, struct input_event *ev, 
         return ZMK_INPUT_PROC_CONTINUE;
     }
 
-    int64_t now = k_uptime_get();
-    if (d->last_sync == 0 || now - d->last_sync > 120) {
+    /* microseconds: reports come ~7.5 ms apart, whole milliseconds made the speed wobble ~13% */
+    int64_t now = k_ticks_to_us_floor64(k_uptime_ticks());
+    if (d->last_sync == 0 || now - d->last_sync > 120000) {
         /* ball was resting: start from slow so the first counts stay precise */
         d->speed = 0;
         d->factor = gain(c, 0);
         /* keep rem_x / rem_y: a tiny nudge smaller than one pixel adds up with the next one
            instead of being thrown away (that was the rare "it didn't move" on small moves) */
-        d->last_sync = now - 8;
+        d->last_sync = now - 8000;
         d->fresh = true;
     }
 
@@ -108,12 +109,12 @@ static int accel_handle_event(const struct device *dev, struct input_event *ev, 
     ev->value = out;
 
     if (ev->sync) {
-        int32_t dt = (int32_t)(now - d->last_sync);
-        if (dt < 1) {
-            dt = 1;
+        int64_t dt = now - d->last_sync;
+        if (dt < 500) {
+            dt = 500;
         }
         int32_t mag = isqrt(d->dx * d->dx + d->dy * d->dy);
-        int32_t v = mag * 1000 / dt; /* counts per second */
+        int32_t v = (int32_t)(mag * 1000000LL / dt); /* counts per second */
         if (d->fresh) {
             /* starting from rest: no easing in from zero, or the cursor lags behind the ball */
             d->speed = v;

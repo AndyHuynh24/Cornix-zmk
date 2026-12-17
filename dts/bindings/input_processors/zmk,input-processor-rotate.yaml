@@ -9,3 +9,7 @@ properties:
     type: int
     default: 0
     description: Angle in degrees, positive = counter-clockwise in the sensor's x/y (negative values need brackets, e.g. <(-74)>)
+  min-interval-us:
+    type: int
+    default: 7500
+    description: Send at most one report per this many microseconds (the Bluetooth connection interval), and only when ZMK's Bluetooth mouse queue is empty
