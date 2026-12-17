@@ -45,8 +45,8 @@ The value shows large on the ball's screen while you turn. Limits: src/ball_cpi.
 ## Tuning (hub)
 - Cursor speed / acceleration: `cpi` and `zip_accel` in boards/shields/cornix_ball/cornix_ball.overlay
 - Wrong direction: `invert-x;` / `invert-y;` / `swap-xy;` there
-- Sensor angle in the case: `angle-deg` of `zip_rotate` there (vertical-display case: `<(-74)>`,
-  fallback `<106>`; 0 = no turn)
+- Sensor angle in the case: `angle-deg` of `zip_rotate` there (vertical-display case: `<90>`;
+  all directions reversed = add 180; straight moves slant = nudge a few degrees; 0 = no turn)
 - Mouse mode (F / D / R click) starts from table bumps / is hard to start: `start-distance` in
   boards/shields/cornix_ball_solo/cornix_ball_solo.overlay (bigger = needs a bigger first roll);
   how long it stays on after the ball stops: `hold-ms` there

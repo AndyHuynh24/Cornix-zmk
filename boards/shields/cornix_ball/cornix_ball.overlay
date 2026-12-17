@@ -131,12 +131,13 @@
         smoothing = <45>;
     };
 
-    /* Sensor angle in the vertical-display case (the sensor sits turned in this case).
-       Cursor directions wrong? Try <106> (the same angle turned round by 180 degrees).
-       Negative numbers need the brackets. 0 = no turn. Runs first in every input-processor list. */
+    /* Sensor angle in the vertical-display case: a quarter turn from the old case (which had no turn).
+       -74 made every direction reversed and slanted by ~16 degrees, so: 90.
+       Still reversed? 270 (= -90). Straight moves slant? nudge by a few degrees (e.g. 85 / 95).
+       Negative numbers need brackets, e.g. <(-90)>. 0 = no turn. Runs first in every input-processor list. */
     zip_rotate: zip_rotate {
         compatible = "zmk,input-processor-rotate";
         #input-processor-cells = <0>;
-        angle-deg = <(-74)>;
+        angle-deg = <90>;
     };
 };
