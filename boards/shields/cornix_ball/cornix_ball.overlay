@@ -131,13 +131,14 @@
         smoothing = <45>;
     };
 
-    /* Sensor angle in the vertical-display case: a quarter turn from the old case (which had no turn).
-       -74 made every direction reversed and slanted by ~16 degrees, so: 90.
-       Still reversed? 270 (= -90). Straight moves slant? nudge by a few degrees (e.g. 85 / 95).
-       Negative numbers need brackets, e.g. <(-90)>. 0 = no turn. Runs first in every input-processor list. */
+    /* Sensor angle in the vertical-display case: the sensor sits 16 degrees below the east arrow,
+       = a quarter turn minus 16 degrees = 74 (in this code's direction; -74 reversed every
+       direction and slanted them ~30 degrees, which only 74 explains).
+       Straight moves still slant? nudge a few degrees (e.g. 70 / 78). All reversed? add 180 (254).
+       Negative numbers need brackets, e.g. <(-74)>. 0 = no turn. Runs first in every input-processor list. */
     zip_rotate: zip_rotate {
         compatible = "zmk,input-processor-rotate";
         #input-processor-cells = <0>;
-        angle-deg = <90>;
+        angle-deg = <74>;
     };
 };
