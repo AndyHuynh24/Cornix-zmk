@@ -4,9 +4,10 @@
  * cursor turns clockwise). Fractions of a count are kept, so slow rolls stay exact.
  *
  * Each turned report needs both new axes, but one input event carries only one. So the sensor's
- * own events are held and dropped here, and the turned report is sent again as two events
- * (REL_MISC = new x, REL_DIAL = new y). Those come back through the processors; this one turns them
- * into plain x / y and lets them through. Put it first in every list of input-processors.
+ * own events are blanked out here (they carry on as nothing), and the turned report is sent again
+ * as two events (REL_MISC = new x, REL_DIAL = new y). Those come back through the processors; this
+ * one turns them into plain x / y and lets them through. Put it first in every list of
+ * input-processors. That doubles the traffic in the input queue, so cornix_ball.conf makes it bigger.
  */
 #define DT_DRV_COMPAT zmk_input_processor_rotate
 
@@ -55,8 +56,17 @@ static int rotate_handle_event(const struct device *dev, struct input_event *ev,
     } else {
         d->dy += ev->value;
     }
-    if (!ev->sync) {
-        return ZMK_INPUT_PROC_STOP;   /* wait for the other axis of this report */
+
+    /* Blank out the sensor's own event (no axis, no value, no report): it carries on through the
+       other processors and the listener as nothing. Returning STOP is not enough: in a layer
+       override (scroll / swipes) ZMK turns STOP into "carry on", and the unturned motion moved
+       the cursor while scrolling. */
+    bool was_sync = ev->sync;
+    ev->code = CODE_NEW_X;   /* the listener ignores this code; the processors after this one too */
+    ev->value = 0;
+    ev->sync = false;
+    if (!was_sync) {
+        return ZMK_INPUT_PROC_CONTINUE;   /* wait for the other axis of this report */
     }
 
     float x = d->dx * d->cos_a - d->dy * d->sin_a + d->rem_x;
@@ -73,7 +83,7 @@ static int rotate_handle_event(const struct device *dev, struct input_event *ev,
     if (oy != 0) {
         input_report(ev->dev, INPUT_EV_REL, CODE_NEW_Y, oy, true, K_NO_WAIT);
     }
-    return ZMK_INPUT_PROC_STOP;
+    return ZMK_INPUT_PROC_CONTINUE;
 }
 
 static int rotate_init(const struct device *dev) {
