@@ -26,7 +26,7 @@
 
 #define CODE_NEW_X INPUT_REL_MISC
 #define CODE_NEW_Y INPUT_REL_DIAL
-#define CODE_FLUSH INPUT_REL_RESERVED   /* timer: send what is left */
+#define CODE_FLUSH INPUT_REL_RZ   /* timer: send what is left (an axis nothing else uses) */
 
 /* ZMK's Bluetooth mouse report queue (hog.c); weak, so a build without Bluetooth still links */
 extern struct k_msgq zmk_hog_mouse_msgq __attribute__((weak));
