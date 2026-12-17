@@ -11,6 +11,10 @@
 #include <math.h>
 
 #include "ball_cpi.h"
+#include "ball_report.h"
+
+/* set by zip_rotate (weak: without it, the speed is measured on the sync event, one report late) */
+extern struct ball_report ball_report_now __attribute__((weak));
 
 /* sensitivity set with the keyboard's knob (hub_cpi.c); without it: the tuned speed */
 __weak int hub_cpi_get(void) { return BALL_CPI_BASE; }
@@ -26,7 +30,28 @@ struct accel_data {
     int32_t rem_x, rem_y;    /* fractional remainders (x100 x BALL_CPI_BASE) */
     int32_t factor;          /* gain in percent used for the current report */
     bool fresh;              /* first report after a rest: take its speed as-is */
+    uint32_t seen_seq;       /* last zip_rotate report whose speed was taken */
 };
+
+/* new speed sample (counts in this report, time since the last one) -> gain for this report */
+static void take_speed(const struct accel_config *c, struct accel_data *d, int32_t dx, int32_t dy,
+                       int64_t now) {
+    int64_t dt = now - d->last_sync;
+    if (dt < 500) {
+        dt = 500;
+    }
+    int32_t mag = isqrt(dx * dx + dy * dy);
+    int32_t v = (int32_t)(mag * 1000000LL / dt); /* counts per second */
+    if (d->fresh) {
+        /* starting from rest: no easing in from zero, or the cursor lags behind the ball */
+        d->speed = v;
+        d->fresh = false;
+    } else {
+        d->speed = (d->speed * (100 - c->smooth) + v * c->smooth) / 100;
+    }
+    d->factor = gain(c, d->speed);
+    d->last_sync = now;
+}
 
 static int32_t isqrt(int32_t v) {
     if (v <= 0) {
@@ -96,6 +121,13 @@ static int accel_handle_event(const struct device *dev, struct input_event *ev, 
         d->fresh = true;
     }
 
+    /* this report's own speed sets its gain, before any of it is scaled */
+    bool own_speed = &ball_report_now != NULL && ball_report_now.seq != 0;
+    if (own_speed && ball_report_now.seq != d->seen_seq) {
+        d->seen_seq = ball_report_now.seq;
+        take_speed(c, d, ball_report_now.dx, ball_report_now.dy, now);
+    }
+
     int32_t *rem = (ev->code == INPUT_REL_X) ? &d->rem_x : &d->rem_y;
     if (ev->code == INPUT_REL_X) {
         d->dx += ev->value;
@@ -109,22 +141,10 @@ static int accel_handle_event(const struct device *dev, struct input_event *ev, 
     ev->value = out;
 
     if (ev->sync) {
-        int64_t dt = now - d->last_sync;
-        if (dt < 500) {
-            dt = 500;
+        if (!own_speed) {
+            take_speed(c, d, d->dx, d->dy, now);   /* no zip_rotate: measured afterwards */
         }
-        int32_t mag = isqrt(d->dx * d->dx + d->dy * d->dy);
-        int32_t v = (int32_t)(mag * 1000000LL / dt); /* counts per second */
-        if (d->fresh) {
-            /* starting from rest: no easing in from zero, or the cursor lags behind the ball */
-            d->speed = v;
-            d->fresh = false;
-        } else {
-            d->speed = (d->speed * (100 - c->smooth) + v * c->smooth) / 100;
-        }
-        d->factor = gain(c, d->speed);
         d->dx = d->dy = 0;
-        d->last_sync = now;
     }
     return ZMK_INPUT_PROC_CONTINUE;
 }

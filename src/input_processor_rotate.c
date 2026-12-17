@@ -24,6 +24,10 @@
 #include <drivers/input_processor.h>
 #include <math.h>
 
+#include "ball_report.h"
+
+struct ball_report ball_report_now;
+
 #define CODE_NEW_X INPUT_REL_MISC
 #define CODE_NEW_Y INPUT_REL_DIAL
 #define CODE_FLUSH INPUT_REL_RZ   /* timer: send what is left (an axis nothing else uses) */
@@ -37,7 +41,6 @@ struct rotate_config {
 };
 
 struct rotate_data {
-    const struct device *dev;
     const struct device *src;   /* the sensor (for the timer's nudge) */
     float cos_a, sin_a;
     int32_t dx, dy;             /* this sensor reading, until sync */
@@ -85,6 +88,9 @@ static void send_paced(const struct device *dev) {
     d->next_due_us += c->min_interval_us;
     d->px -= ox;
     d->py -= oy;
+    ball_report_now.dx = ox;
+    ball_report_now.dy = oy;
+    ball_report_now.seq++;
     if (ox != 0) {
         deliver(d->src, CODE_NEW_X, ox, oy == 0);
     }
@@ -159,7 +165,6 @@ static int rotate_handle_event(const struct device *dev, struct input_event *ev,
 static int rotate_init(const struct device *dev) {
     const struct rotate_config *c = dev->config;
     struct rotate_data *d = dev->data;
-    d->dev = dev;
     k_work_init_delayable(&d->flush_work, flush_cb);
     float a = c->angle_deg * 3.14159265f / 180.0f;
     d->cos_a = cosf(a);
