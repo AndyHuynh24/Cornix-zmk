@@ -1,0 +1,11 @@
+description: Turn the ball's motion by a fixed angle (sensor mounted at an angle in the case).
+
+compatible: "zmk,input-processor-rotate"
+
+include: ip_zero_param.yaml
+
+properties:
+  angle-deg:
+    type: int
+    default: 0
+    description: Angle in degrees, positive = counter-clockwise in the sensor's x/y (negative values need brackets, e.g. <(-74)>)

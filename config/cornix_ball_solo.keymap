@@ -1,5 +1,7 @@
 /*
- * Standalone hub (ESH's Bóng). Optional buttons on D0 / D1 / D4 (see cornix_ball_solo.overlay).
+ * Standalone hub (ESH's Bóng). 5 macropad keys K1..K5, left to right (wiring in cornix_ball_solo.overlay).
+ * Every layer has exactly 5 bindings, K1..K5. The base layer sends F13-F17 (remap them in Karabiner);
+ * the other layers pass the keys through, so they do the same on every layer.
  *
  * The Cornix broadcasts its layer; the hub switches its own layer to match:
  *   Cornix SCROLL  (thumb + A) -> hub layer 1: ball scrolls up/down or sideways,
@@ -66,29 +68,28 @@
 
         mouse_layer {
             display-name = "MOUSE";
-            bindings = <&mkp LCLK &mkp RCLK &mo 1>;
+            /*            K1       K2       K3       K4       K5      */
+            bindings = <&kp F13 &kp F14 &kp F15 &kp F16 &kp F17>;
         };
 
-        /* hold D4 (or Cornix thumb + A): ball scrolls. While holding D4:
-           D0 = switch output USB <-> Bluetooth, D1 = forget Bluetooth pairing (re-pair) */
         scroll_layer {
             display-name = "SCROLL";
-            bindings = <&out OUT_TOG &bt BT_CLR &trans>;
+            bindings = <&trans &trans &trans &trans &trans>;
         };
 
         desktop_layer {
             display-name = "DESKTOP";
-            bindings = <&trans &trans &trans>;
+            bindings = <&trans &trans &trans &trans &trans>;
         };
 
         tabs_layer {
             display-name = "TABS";
-            bindings = <&trans &trans &trans>;
+            bindings = <&trans &trans &trans &trans &trans>;
         };
 
         hscroll_layer {
             display-name = "HSCROLL";
-            bindings = <&trans &trans &trans>;
+            bindings = <&trans &trans &trans &trans &trans>;
         };
     };
 };

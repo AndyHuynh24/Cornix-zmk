@@ -23,7 +23,16 @@ config ZMK_HUB_STATUS_SCREEN
     select LV_USE_ANIMATION
     select LV_FONT_MONTSERRAT_12
     select LV_FONT_MONTSERRAT_16
+    select LV_FONT_MONTSERRAT_20
     select LV_FONT_MONTSERRAT_28
+
+config ZMK_HUB_SCREEN_ROTATION
+    int "Hub screen turned by 90 or 270 degrees (portrait, 64 wide x 128 tall)"
+    depends on ZMK_HUB_STATUS_SCREEN
+    range 90 270
+    default 90
+    help
+      The screen stands upright in the case. Picture upside down? Switch 90 <-> 270.
 
 config ZMK_INPUT_PROCESSOR_ACCEL
     bool "Adaptive pointer acceleration input processor"
@@ -49,6 +58,11 @@ config ZMK_INPUT_PROCESSOR_AXIS_SNAP
     bool "Axis snap input processor"
     default y
     depends on DT_HAS_ZMK_INPUT_PROCESSOR_AXIS_SNAP_ENABLED
+
+config ZMK_INPUT_PROCESSOR_ROTATE
+    bool "Rotate input processor (sensor mounted at an angle)"
+    default y
+    depends on DT_HAS_ZMK_INPUT_PROCESSOR_ROTATE_ENABLED
 
 config ZMK_INPUT_PROCESSOR_MOTION_KEY
     bool "Motion key input processor"

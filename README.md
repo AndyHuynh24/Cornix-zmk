@@ -45,6 +45,8 @@ The value shows large on the ball's screen while you turn. Limits: src/ball_cpi.
 ## Tuning (hub)
 - Cursor speed / acceleration: `cpi` and `zip_accel` in boards/shields/cornix_ball/cornix_ball.overlay
 - Wrong direction: `invert-x;` / `invert-y;` / `swap-xy;` there
+- Sensor angle in the case: `angle-deg` of `zip_rotate` there (vertical-display case: `<(-74)>`,
+  fallback `<106>`; 0 = no turn)
 - Mouse mode (F / D / R click) starts from table bumps / is hard to start: `start-distance` in
   boards/shields/cornix_ball_solo/cornix_ball_solo.overlay (bigger = needs a bigger first roll);
   how long it stays on after the ball stops: `hold-ms` there
@@ -58,18 +60,29 @@ The value shows large on the ball's screen while you turn. Limits: src/ball_cpi.
 - Deep sleep: `CONFIG_ZMK_IDLE_SLEEP_TIMEOUT` (ms, 900000 = 15 min) in boards/shields/cornix_ball/cornix_ball.conf,
   config/cornix_left.conf and config/cornix_right.conf. Wake the ball by rolling it, each half by a key on that half
 - Screen brightness: `CONFIG_SSD1306_DEFAULT_CONTRAST` (0-255) in boards/shields/cornix_ball/cornix_ball.conf
-- Screen upside down: delete `segment-remap;` and `com-invdir;`
+- Screen upside down: change `CONFIG_ZMK_HUB_SCREEN_ROTATION` between 90 and 270 in
+  boards/shields/cornix_ball_solo/cornix_ball_solo.conf
 
 ## Hub screen
+Upright (portrait, 64 x 128), turned in software (src/hub_screen.c):
 
-    800 CPI                  BT1 (o)
+      SCROLL       keyboard's layer, largest font that fits
+    ----------
+    BT1        o   dot filled = connected
+    800 CPI
+    LEFT     82%
+    [=======   ]
+    RIGHT    79%
+    [=======   ]
+    BALL     64%
+    [=====     ]
 
-                SCROLL               (keyboard's layer, large)
+LEFT / RIGHT = keyboard halves (from the broadcast, "--" if the keyboard isn't heard for 2 min), BALL = hub.
 
-    L        82   R        79   B        64
-    (=======   )  (=======   )  (=====     )
-
-L / R = keyboard halves (from the broadcast, "--" if the keyboard isn't heard for 2 min), B = hub.
+## Hub macropad (5 keys)
+Choc V2, charlieplexed on 3 wires with one 1N4001/1N4007 diode per key (band toward the sense wire):
+A = white = D5, B = red = D0, C = black = D4. K1 = A->B, K2 = B->A, K3 = A->C, K4 = C->A, K5 = B->C (left to right).
+They send F13-F17 on every layer (config/cornix_ball_solo.keymap), to remap in Karabiner.
 
 ## Hub pins
-SDIO D9 · SCLK D6 · nCS D3 · MOTION D2 · OLED SCL D7 · SDA D8 · buttons D0 D1 D4 · free: D5 D10
+SDIO D9 · SCLK D6 · nCS D3 · MOTION D2 · OLED SCL D7 · SDA D8 · macropad D5 D0 D4 · free: D1 D10

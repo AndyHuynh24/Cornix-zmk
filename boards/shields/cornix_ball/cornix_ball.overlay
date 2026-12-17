@@ -130,4 +130,13 @@
         cap = <1600>;           /* was ~1500: keeps the flick at 0.63x */
         smoothing = <45>;
     };
+
+    /* Sensor angle in the vertical-display case (the sensor sits turned in this case).
+       Cursor directions wrong? Try <106> (the same angle turned round by 180 degrees).
+       Negative numbers need the brackets. 0 = no turn. Runs first in every input-processor list. */
+    zip_rotate: zip_rotate {
+        compatible = "zmk,input-processor-rotate";
+        #input-processor-cells = <0>;
+        angle-deg = <(-74)>;
+    };
 };

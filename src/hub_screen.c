@@ -1,17 +1,23 @@
 /*
- * Cornix Ball hub screen (128x64 SSD1306) - clean, modern layout:
+ * Cornix Ball hub screen: SSD1306 128x64 standing upright in the case, drawn as a 64 x 128 portrait
+ * screen (turned in software, see "portrait" below). Static, no animation:
  *
- *   800 CPI                 BT1 (o)
+ *      MOUSE        <- active layer, largest font that fits
+ *   ----------
+ *   BT1        o    <- Bluetooth profile, dot filled = connected
+ *   800 CPI
  *
- *               MOUSE                     <- active layer, large
- *
- *   L        82   R        79   B        64
- *   (=======   )  (=======   )  (=====     )   <- rounded progress bars
+ *   LEFT     82%
+ *   [=======   ]
+ *   RIGHT    79%
+ *   [=======   ]
+ *   BALL     64%
+ *   [=====     ]
  *
  * Add-on mode: layer / left battery / right battery / Bluetooth come from the Cornix left
- * half (hub_status_sender.c); B is the hub's own battery.
+ * half (hub_status_sender.c); BALL is the hub's own battery.
  * Standalone mode: the hub shows its own Bluetooth. If the Cornix's broadcast is heard
- * (CONFIG_ZMK_HUB_LAYER_BEACON_RX), the layer and L / R batteries come from it, else one wide
+ * (CONFIG_ZMK_HUB_LAYER_BEACON_RX), the layer and LEFT / RIGHT batteries come from it, else one
  * battery bar. CPI is the trackball setting in all modes.
  */
 #include <zephyr/kernel.h>
@@ -90,15 +96,114 @@ static int right_battery(void) {
     return best;
 }
 
+/* ---------------- portrait: LVGL draws 64 x 128, turned onto the 128 x 64 panel ----------------
+ * The SSD1306 itself can only flip by 180 degrees, so the quarter turn is done here: LVGL is told
+ * the screen is 64 wide and 128 tall, and this flush puts each pixel where it belongs on the
+ * panel, keeps a copy of the whole panel, and sends only the part that changed. */
+#define PHYS_W 128
+#define PHYS_H 64
+#define SCR_W 64
+#define SCR_H 128
+#define ROTATION CONFIG_ZMK_HUB_SCREEN_ROTATION   /* 90 or 270: upside down? switch it in the .conf */
+BUILD_ASSERT(ROTATION == 90 || ROTATION == 270, "CONFIG_ZMK_HUB_SCREEN_ROTATION must be 90 or 270");
+
+static const struct device *oled = DEVICE_DT_GET(DT_CHOSEN(zephyr_display));
+static uint8_t panel[PHYS_W * PHYS_H / 8];   /* the panel's own layout: 8 rows per byte */
+static uint8_t panel_out[PHYS_W * PHYS_H / 8];
+static bool panel_ready;
+
+static void portrait_flush(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map) {
+    struct display_capabilities caps;
+    display_get_capabilities(oled, &caps);
+    const bool inverted = caps.current_pixel_format == PIXEL_FORMAT_MONO01;
+    if (!panel_ready) {
+        memset(panel, inverted ? 0xFF : 0x00, sizeof(panel));
+        panel_ready = true;
+    }
+
+    const uint8_t *src = px_map + 8;   /* LVGL puts a 2-colour palette first */
+    const int w = lv_area_get_width(area);
+    const int h = lv_area_get_height(area);
+    const uint32_t stride = lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_I1);
+
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            bool lit = (src[y * stride + x / 8] >> (7 - x % 8)) & 1;
+            int sx = area->x1 + x, sy = area->y1 + y;
+#if ROTATION == 90
+            int px = sy, py = PHYS_H - 1 - sx;
+#else
+            int px = PHYS_W - 1 - sy, py = sx;
+#endif
+            uint8_t *b = &panel[px + (py / 8) * PHYS_W];
+            if (lit != inverted) {
+                *b |= BIT(py % 8);
+            } else {
+                *b &= ~BIT(py % 8);
+            }
+        }
+    }
+
+    /* the changed part, in panel coordinates (whole 8-row pages) */
+#if ROTATION == 90
+    int px0 = area->y1, px1 = area->y2;
+    int py0 = PHYS_H - 1 - area->x2, py1 = PHYS_H - 1 - area->x1;
+#else
+    int px0 = PHYS_W - 1 - area->y2, px1 = PHYS_W - 1 - area->y1;
+    int py0 = area->x1, py1 = area->x2;
+#endif
+    px0 = CLAMP(px0, 0, PHYS_W - 1);
+    px1 = CLAMP(px1, 0, PHYS_W - 1);
+    int page0 = CLAMP(py0, 0, PHYS_H - 1) / 8;
+    int page1 = CLAMP(py1, 0, PHYS_H - 1) / 8;
+    int pw = px1 - px0 + 1;
+    int pages = page1 - page0 + 1;
+    for (int p = 0; p < pages; p++) {
+        memcpy(&panel_out[p * pw], &panel[(page0 + p) * PHYS_W + px0], pw);
+    }
+    struct display_buffer_descriptor desc = {
+        .buf_size = pw * pages,
+        .width = pw,
+        .pitch = pw,
+        .height = pages * 8,
+        .frame_incomplete = !lv_display_flush_is_last(disp),
+    };
+    display_write(oled, px0, page0 * 8, &desc, panel_out);
+    lv_display_flush_ready(disp);
+}
+
+static void portrait_start(void) {
+    lv_display_t *disp = lv_display_get_default();
+    lv_display_set_flush_cb(disp, portrait_flush);
+    lv_display_set_resolution(disp, SCR_W, SCR_H);
+}
+
 /* ---------------- LVGL objects ---------------- */
 #define FONT_SMALL &lv_font_montserrat_12
-#define FONT_LAYER &lv_font_montserrat_16
+
+/* largest font in the list whose text fits the width */
+static const lv_font_t *fit_font(const char *txt, const lv_font_t *const *fonts, int n, int max_w,
+                                 int letter_space) {
+    for (int i = 0; i < n; i++) {
+        if (lv_text_get_width(txt, strlen(txt), fonts[i], letter_space) <= max_w) {
+            return fonts[i];
+        }
+    }
+    return fonts[n - 1];
+}
+
+static const lv_font_t *const layer_fonts[] = {&lv_font_montserrat_20, &lv_font_montserrat_16,
+                                               &lv_font_montserrat_12};
+static const lv_font_t *const number_fonts[] = {&lv_font_montserrat_28, &lv_font_montserrat_20,
+                                                &lv_font_montserrat_16};
 
 static lv_obj_t *lbl_bt, *bt_dot, *lbl_layer, *layer_box;
 static char shown_layer[8];
 static lv_obj_t *lbl_cpi;
 static lv_obj_t *cpi_panel, *cpi_cap, *cpi_num, *cpi_fill;   /* full screen, only while the knob turns */
-#define CPI_BAR_W 124
+#define CPI_BAR_W (SCR_W - 4)
+#define CPI_NUM_Y 46
+#define CPI_NUM_H 34
 #if IS_ENABLED(CONFIG_ZMK_HUB_LAYER_BEACON_RX)
 static char remote_layer[8];
 static bool remote_fresh(void);
@@ -108,26 +213,31 @@ static bool kb_around(void);
 static lv_obj_t *bar_fill[3], *bar_val[3];
 static int bar_w[3];
 
-/* layer name box */
-#define LAYER_BOX_Y 16
-#define LAYER_BOX_H 22
-#define LAYER_Y 2                  /* resting y inside the box */
-
+/* layer name box (top) */
+#define LAYER_BOX_Y 2
+#define LAYER_BOX_H 28
+#define LAYER_SPACE 1              /* letter spacing */
 
 static void set_layer_text(const char *txt) {
     if (strncmp(shown_layer, txt, sizeof(shown_layer)) == 0) {
-        return;                    /* same name (e.g. periodic resend): no animation */
+        return;                    /* same name (e.g. periodic resend): nothing to redraw */
     }
     strncpy(shown_layer, txt, sizeof(shown_layer) - 1);
-    lv_label_set_text(lbl_layer, txt);   /* instant switch, no animation */
-    lv_obj_set_y(lbl_layer, LAYER_Y);
+    const lv_font_t *f = fit_font(txt, layer_fonts, ARRAY_SIZE(layer_fonts), SCR_W, LAYER_SPACE);
+    lv_obj_set_style_text_font(lbl_layer, f, 0);
+    lv_label_set_text(lbl_layer, txt);
+    lv_obj_set_y(lbl_layer, (LAYER_BOX_H - lv_font_get_line_height(f)) / 2);
 }
 
 static lv_style_t base_style;
 
-#define COL_W 39       /* each battery column */
-#define COL_STEP 44
-#define BAR_Y 57
+/* middle: Bluetooth and CPI */
+#define BT_Y 35
+#define CPI_Y 50
+/* bottom: one row per battery (name + % on one line, bar under it) */
+#define BATT_Y 68
+#define BATT_STEP 20
+#define BAR_DY 14                  /* bar below the row's text */
 #define BAR_H 5
 
 /* black = lit pixel on this OLED (same convention as ZMK's other screens) */
@@ -147,23 +257,23 @@ static lv_obj_t *box(lv_obj_t *parent, int x, int y, int w, int h, bool filled, 
     return r;
 }
 
-static void make_battery(lv_obj_t *parent, int i, const char *name, int x0, int w) {
-    bar_w[i] = w;
+static void make_battery(lv_obj_t *parent, int i, const char *name, int y) {
+    bar_w[i] = SCR_W;
     lv_obj_t *cap = lv_label_create(parent);
     lv_label_set_text(cap, name);
-    lv_obj_set_pos(cap, x0, 41);
+    lv_obj_set_pos(cap, 0, y);
 
     bar_val[i] = lv_label_create(parent);
-    lv_obj_set_width(bar_val[i], w - 10);
+    lv_obj_set_width(bar_val[i], SCR_W);
     lv_obj_set_style_text_align(bar_val[i], LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_pos(bar_val[i], x0 + 10, 41);
+    lv_obj_set_pos(bar_val[i], 0, y);
     lv_label_set_text(bar_val[i], "--");
 
-    box(parent, x0, BAR_Y, w, BAR_H, false, 0);                     /* outline */
-    bar_fill[i] = box(parent, x0, BAR_Y, 0, BAR_H, true, 0);        /* fill */
+    box(parent, 0, y + BAR_DY, SCR_W, BAR_H, false, 0);                  /* outline */
+    bar_fill[i] = box(parent, 0, y + BAR_DY, 0, BAR_H, true, 0);         /* fill */
 }
 
-/* only touch the screen when a value really changed (every change = a full I2C refresh) */
+/* only touch the screen when a value really changed (every change = an I2C refresh) */
 static int shown_batt[3] = {-2, -2, -2};
 
 static void set_battery(int i, int pct) {
@@ -187,7 +297,7 @@ static void set_battery(int i, int pct) {
         w = 4;      /* keep a visible sliver */
     }
     lv_obj_set_width(bar_fill[i], w);
-    lv_label_set_text_fmt(bar_val[i], "%d", pct);
+    lv_label_set_text_fmt(bar_val[i], "%d%%", pct);
 }
 
 static void redraw(void) {
@@ -256,7 +366,6 @@ static void request_redraw(void) {
  * (it also takes the sensor out of its always-awake mode -> slow first roll).
  * Everything here runs on the display thread. */
 #define SCREEN_OFF_MS 30000
-static const struct device *oled = DEVICE_DT_GET(DT_CHOSEN(zephyr_display));
 static bool screen_off;
 
 static void screen_off_cb(struct k_work *w) {
@@ -283,6 +392,7 @@ static void screen_ball_active(bool active) {
 }
 
 lv_obj_t *zmk_display_status_screen(void) {
+    portrait_start();
     lv_obj_t *screen = lv_obj_create(NULL);
 
     lv_style_init(&base_style);
@@ -291,59 +401,58 @@ lv_obj_t *zmk_display_status_screen(void) {
     lv_style_set_text_color(&base_style, lv_color_black());
     lv_style_set_text_font(&base_style, FONT_SMALL);
     lv_obj_add_style(screen, &base_style, LV_PART_MAIN);
+    lv_obj_clear_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
 
-    /* top row: CPI left, Bluetooth right */
-    lbl_cpi = lv_label_create(screen);
-    lv_obj_set_pos(lbl_cpi, 0, 0);
-
-    bt_dot = box(screen, 123, 3, 5, 5, false, 0);
-    lbl_bt = lv_label_create(screen);
-    lv_obj_set_width(lbl_bt, 40);
-    lv_obj_set_style_text_align(lbl_bt, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_pos(lbl_bt, 80, 0);
-
-    /* middle: active layer, inside a clipping box so the switch animation stays tidy */
+    /* top: active layer, inside a clipping box */
     layer_box = lv_obj_create(screen);
     lv_obj_remove_style_all(layer_box);
     lv_obj_set_pos(layer_box, 0, LAYER_BOX_Y);
-    lv_obj_set_size(layer_box, 128, LAYER_BOX_H);
+    lv_obj_set_size(layer_box, SCR_W, LAYER_BOX_H);
     lv_obj_clear_flag(layer_box, LV_OBJ_FLAG_SCROLLABLE);
 
     lbl_layer = lv_label_create(layer_box);
-    lv_obj_set_style_text_font(lbl_layer, FONT_LAYER, 0);
-    lv_obj_set_style_text_letter_space(lbl_layer, 1, 0);
-    lv_obj_set_width(lbl_layer, 128);
+    lv_obj_set_style_text_letter_space(lbl_layer, LAYER_SPACE, 0);
+    lv_obj_set_width(lbl_layer, SCR_W);
     lv_obj_set_style_text_align(lbl_layer, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(lbl_layer, 0, LAYER_Y);
+    lv_obj_set_pos(lbl_layer, 0, 0);
+
+    box(screen, 6, LAYER_BOX_Y + LAYER_BOX_H + 2, SCR_W - 12, 1, true, 0);   /* divider */
+
+    /* middle: Bluetooth (dot filled = connected), then CPI */
+    lbl_bt = lv_label_create(screen);
+    lv_obj_set_pos(lbl_bt, 0, BT_Y);
+    bt_dot = box(screen, SCR_W - 8, BT_Y + 4, 7, 7, false, 0);
+
+    lbl_cpi = lv_label_create(screen);
+    lv_obj_set_pos(lbl_cpi, 0, CPI_Y);
 
     /* bottom: batteries */
 #if HUB_ADDON || HUB_BRAIN || IS_ENABLED(CONFIG_ZMK_HUB_LAYER_BEACON_RX)
-    make_battery(screen, 0, "L", 0 * COL_STEP, COL_W);
-    make_battery(screen, 1, "R", 1 * COL_STEP, COL_W);
-    make_battery(screen, 2, "B", 2 * COL_STEP, COL_W);
+    make_battery(screen, 0, "LEFT", BATT_Y + 0 * BATT_STEP);
+    make_battery(screen, 1, "RIGHT", BATT_Y + 1 * BATT_STEP);
+    make_battery(screen, 2, "BALL", BATT_Y + 2 * BATT_STEP);
 #else
-    make_battery(screen, 2, "BATTERY", 0, 128);       /* standalone: one wide bar */
+    make_battery(screen, 2, "BATTERY", BATT_Y);       /* standalone: one bar */
 #endif
 
-    /* sensitivity screen: covers everything while the keyboard's knob turns */
+    /* speed screen: covers everything while the keyboard's knob turns */
     cpi_panel = lv_obj_create(screen);
     lv_obj_remove_style_all(cpi_panel);
     lv_obj_add_style(cpi_panel, &base_style, LV_PART_MAIN);
     lv_obj_set_pos(cpi_panel, 0, 0);
-    lv_obj_set_size(cpi_panel, 128, 64);
+    lv_obj_set_size(cpi_panel, SCR_W, SCR_H);
     lv_obj_clear_flag(cpi_panel, LV_OBJ_FLAG_SCROLLABLE);
     cpi_cap = lv_label_create(cpi_panel);
-    lv_label_set_text(cpi_cap, "SENSITIVITY");
-    lv_obj_set_width(cpi_cap, 128);
+    lv_label_set_text(cpi_cap, "CURSOR\nSPEED");
+    lv_obj_set_width(cpi_cap, SCR_W);
     lv_obj_set_style_text_align(cpi_cap, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(cpi_cap, 0, 0);
+    lv_obj_set_pos(cpi_cap, 0, 8);
     cpi_num = lv_label_create(cpi_panel);
-    lv_obj_set_style_text_font(cpi_num, &lv_font_montserrat_28, 0);
-    lv_obj_set_width(cpi_num, 128);
+    lv_obj_set_width(cpi_num, SCR_W);
     lv_obj_set_style_text_align(cpi_num, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(cpi_num, 0, 17);
-    box(cpi_panel, 0, 54, 128, 9, false, 0);
-    cpi_fill = box(cpi_panel, 2, 56, 0, 5, true, 0);
+    lv_obj_set_pos(cpi_num, 0, CPI_NUM_Y);
+    box(cpi_panel, 0, 100, SCR_W, 9, false, 0);
+    cpi_fill = box(cpi_panel, 2, 102, 0, 5, true, 0);
     lv_obj_add_flag(cpi_panel, LV_OBJ_FLAG_HIDDEN);
 
 #if !HUB_ADDON
@@ -425,15 +534,20 @@ static void cpi_show_cb(struct k_work *w) {
         v = hub_scroll_get();
         min = BALL_SCROLL_MIN;
         max = BALL_SCROLL_MAX;
-        lv_label_set_text(cpi_cap, "SCROLL SPEED");
+        lv_label_set_text(cpi_cap, "SCROLL\nSPEED");
         lv_label_set_text_fmt(cpi_num, "%d%%", v);
     } else {
         v = hub_cpi_get();
         min = BALL_CPI_MIN;
         max = BALL_CPI_MAX;
-        lv_label_set_text(cpi_cap, "SENSITIVITY");
+        lv_label_set_text(cpi_cap, "CURSOR\nSPEED");
         lv_label_set_text_fmt(cpi_num, "%d", v);
     }
+    /* biggest font that fits the 64-pixel width, centred in its space */
+    const lv_font_t *f = fit_font(lv_label_get_text(cpi_num), number_fonts, ARRAY_SIZE(number_fonts),
+                                  SCR_W, 0);
+    lv_obj_set_style_text_font(cpi_num, f, 0);
+    lv_obj_set_y(cpi_num, CPI_NUM_Y + (CPI_NUM_H - lv_font_get_line_height(f)) / 2);
     lv_obj_set_width(cpi_fill, MAX(2, CPI_BAR_W * (v - min) / (max - min)));
     lv_obj_clear_flag(cpi_panel, LV_OBJ_FLAG_HIDDEN);
     screen_ball_active(true);        /* wake the screen if it was resting */

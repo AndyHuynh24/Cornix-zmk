@@ -1,25 +1,37 @@
 /*
- * Standalone: the hub is its own Bluetooth mouse ("Cornix Ball") - for testing before the
- * keyboard arrives, or using the ball without the Cornix.
+ * Standalone: the hub is its own Bluetooth mouse ("ESH's Bóng").
  *
- * Optional buttons on the free pins (wire a button, or just touch a jumper wire, to GND):
- *   D0 = left click     D1 = right click     D4 = hold to scroll
- * Nothing connected = nothing happens (the pins are pulled up).
+ * 5-key macropad (Choc V2), charlieplexed on 3 wires, one 1N4001/1N4007 diode per key:
+ *   wire A = white = D5    wire B = red = D0    wire C = black = D4
+ *   each key: drive wire -> switch -> diode -> sense wire (diode band toward the sense wire)
+ *   K1 = A->B   K2 = B->A   K3 = A->C   K4 = C->A   K5 = B->C   (left to right)
+ * No interrupt wire, so the keys are polled; they can't wake the hub from deep sleep (rolling the
+ * ball does).
  */
 #include <dt-bindings/zmk/keys.h>
 #include <dt-bindings/zmk/input_transform.h>
+#include <dt-bindings/zmk/matrix_transform.h>
 
 / {
     chosen {
-        zmk,kscan = &solo_kscan;
+        zmk,kscan = &macropad_kscan;
+        zmk,matrix-transform = &macropad_transform;
     };
 
-    solo_kscan: solo_kscan {
-        compatible = "zmk,kscan-gpio-direct";
+    macropad_kscan: macropad_kscan {
+        compatible = "zmk,kscan-gpio-charlieplex";
         wakeup-source;
-        input-gpios = <&gpio0 2 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,   /* D0 */
-                      <&gpio0 3 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,   /* D1 */
-                      <&gpio0 4 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;   /* D4 */
+        gpios = <&xiao_d 5 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>,   /* A white */
+                <&xiao_d 0 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>,   /* B red */
+                <&xiao_d 4 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;   /* C black */
+    };
+
+    /* RC(drive, sense), A = 0, B = 1, C = 2 */
+    macropad_transform: macropad_transform {
+        compatible = "zmk,matrix-transform";
+        rows = <3>;
+        columns = <3>;
+        map = <RC(0,1) RC(1,0) RC(0,2) RC(2,0) RC(1,2)>;   /* K1..K5 */
     };
 
     /* holds F20 while the ball moves (+0.7 s) -> Karabiner turns F/D/R into mouse keys */
@@ -43,27 +55,28 @@
     solo_listener {
         compatible = "zmk,input-listener";
         device = <&trackball>;
-        input-processors = <&zip_motion_key &zip_accel>;
+        input-processors = <&zip_rotate &zip_motion_key &zip_accel>;
 
-        /* layer 1 = ball scrolls up/down or sideways (main direction of the roll), layer 4 = sideways only.
+        /* &zip_rotate first everywhere: the sensor's angle in the case (cornix_ball.overlay).
+           layer 1 = ball scrolls up/down or sideways (main direction of the roll), layer 4 = sideways only.
            1st number: 1 or (-1) = scroll direction; bigger 2nd number = slower.
            INPUT_TRANSFORM_X_INVERT = sideways goes the other way than up/down */
         scroller {
             layers = <1>;
-            input-processors = <&zip_motion_key &zip_scroll_merged &zip_xy_transform INPUT_TRANSFORM_X_INVERT &zip_hub_cpi &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 60>;
+            input-processors = <&zip_rotate &zip_motion_key &zip_scroll_merged &zip_xy_transform INPUT_TRANSFORM_X_INVERT &zip_hub_cpi &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 60>;
         };
         hscroller {
             layers = <4>;
-            input-processors = <&zip_motion_key &zip_hscroll_only &zip_xy_transform INPUT_TRANSFORM_X_INVERT &zip_hub_cpi &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 60>;
+            input-processors = <&zip_rotate &zip_motion_key &zip_hscroll_only &zip_xy_transform INPUT_TRANSFORM_X_INVERT &zip_hub_cpi &zip_xy_to_scroll_mapper &zip_scroll_scaler (-1) 60>;
         };
         /* layer 2 = desktop swipes, layer 3 = tab swipes (gestures defined in the keymap) */
         desktop_swiper {
             layers = <2>;
-            input-processors = <&zip_motion_key &zip_desk_gesture>;
+            input-processors = <&zip_rotate &zip_motion_key &zip_desk_gesture>;
         };
         tab_swiper {
             layers = <3>;
-            input-processors = <&zip_motion_key &zip_tab_gesture>;
+            input-processors = <&zip_rotate &zip_motion_key &zip_tab_gesture>;
         };
     };
 };

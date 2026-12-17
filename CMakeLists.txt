@@ -38,6 +38,12 @@ if(CONFIG_ZMK_INPUT_PROCESSOR_AXIS_SNAP)
   zephyr_library_sources(src/input_processor_axis_snap.c)
 endif()
 
+if(CONFIG_ZMK_INPUT_PROCESSOR_ROTATE)
+  zephyr_library_named(cornix_rotate)
+  zephyr_library_include_directories(${APPLICATION_SOURCE_DIR}/include)
+  zephyr_library_sources(src/input_processor_rotate.c)
+endif()
+
 if(CONFIG_ZMK_INPUT_PROCESSOR_MOTION_KEY)
   zephyr_library_named(cornix_motion_key)
   zephyr_library_include_directories(${APPLICATION_SOURCE_DIR}/include)
