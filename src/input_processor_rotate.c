@@ -14,13 +14,6 @@
  * up here and sent at most once per min-interval-us, and only while ZMK's Bluetooth mouse queue is
  * empty, so reports never pile up there (a pile-up = the cursor trails behind, then catches up).
  * Motion left over when the ball stops goes out on the next slot (a timer nudges the input queue).
- *
- * Even steps: 4 ms readings into 7.5 ms slots means most slots got 2 readings and every ~8th only 1
- * (half a step, and a lower acceleration gain with it): a regular hitch, "low fps" next to a mouse.
- * So each reading is spread evenly over the time it covers (its own 4 ms), and each slot sends the
- * motion up to delay-us ago, read off that line. Same speed = same step every slot. The total stays
- * exact; it only shifts the motion delay-us later. Slow rolls (readings more than 6 ms apart) and the
- * first reading after a rest are not spread: they go out at once, as before.
  */
 #define DT_DRV_COMPAT zmk_input_processor_rotate
 
@@ -45,21 +38,13 @@ extern struct k_msgq zmk_hog_mouse_msgq __attribute__((weak));
 struct rotate_config {
     int32_t angle_deg;
     int32_t min_interval_us;
-    int32_t delay_us;
 };
-
-/* readings further apart than this (a slow roll, or the first after a rest) go out at once, not spread */
-#define SPAN_MAX_US 6000
 
 struct rotate_data {
     const struct device *src;   /* the sensor (for the timer's nudge) */
     float cos_a, sin_a;
     int32_t dx, dy;             /* this sensor reading, until sync */
     float px, py;               /* turned motion not sent yet (whole counts + fraction) */
-    struct seg {                /* a reading's motion (turned), spread evenly over start..end */
-        float x, y;
-        int64_t start, end;
-    } seg[2];                   /* [0] = latest reading, [1] = the one before */
     int64_t next_due_us;
     struct k_work_delayable flush_work;
 };
@@ -82,15 +67,15 @@ static bool bt_queue_busy(void) {
     return &zmk_hog_mouse_msgq != NULL && k_msgq_num_used_get(&zmk_hog_mouse_msgq) > 0;
 }
 
-static bool pending(const struct rotate_data *d) {
-    return fabsf(d->px) >= 0.5f || fabsf(d->py) >= 0.5f;
-}
-
 /* send the motion added up so far, if its slot has come; else make sure the timer will */
 static void send_paced(const struct device *dev) {
     const struct rotate_config *c = dev->config;
     struct rotate_data *d = dev->data;
-    if (!pending(d)) {
+    /* nearest whole count (not rounded down): 0.96 of a count goes out now as 1, not with the next
+       count; the leftover (+-0.5) stays for later, so the total stays exact. Slow rolls react at once. */
+    int32_t ox = (int32_t)lroundf(d->px);
+    int32_t oy = (int32_t)lroundf(d->py);
+    if (ox == 0 && oy == 0) {
         return;   /* under half a count: keep it for later */
     }
     int64_t now = now_us();
@@ -103,27 +88,6 @@ static void send_paced(const struct device *dev) {
         return;
     }
     d->next_due_us += c->min_interval_us;
-
-    /* motion up to delay-us ago: the part of the last readings that lies after that moment waits */
-    float wx = 0.0f, wy = 0.0f;
-    int64_t q = now - c->delay_us;
-    for (int i = 0; i < 2; i++) {
-        const struct seg *g = &d->seg[i];
-        if (q >= g->end || g->end <= g->start) {
-            continue;   /* all of it is due (or it is not spread: slow roll / first after a rest) */
-        }
-        float f = (q <= g->start) ? 1.0f : (float)(g->end - q) / (float)(g->end - g->start);
-        wx += g->x * f;
-        wy += g->y * f;
-    }
-    /* nearest whole count (not rounded down): 0.96 of a count goes out now as 1, not with the next
-       count; the leftover (+-0.5) stays for later, so the total stays exact. Slow rolls react at once. */
-    int32_t ox = (int32_t)lroundf(d->px - wx);
-    int32_t oy = (int32_t)lroundf(d->py - wy);
-    if (ox == 0 && oy == 0) {
-        k_work_reschedule(&d->flush_work, K_USEC(MAX(d->next_due_us - now, 1000)));
-        return;   /* nothing whole for this slot yet: try the next one */
-    }
     d->px -= ox;
     d->py -= oy;
     ball_report_now.dx = ox;
@@ -134,9 +98,6 @@ static void send_paced(const struct device *dev) {
     }
     if (oy != 0) {
         deliver(d->src, CODE_NEW_Y, oy, true);
-    }
-    if (pending(d)) {
-        k_work_reschedule(&d->flush_work, K_USEC(MAX(d->next_due_us - now_us(), 1000)));
     }
 }
 
@@ -195,20 +156,9 @@ static int rotate_handle_event(const struct device *dev, struct input_event *ev,
         return ZMK_INPUT_PROC_CONTINUE;   /* wait for the other axis of this report */
     }
 
-    float rx = d->dx * d->cos_a - d->dy * d->sin_a;
-    float ry = d->dx * d->sin_a + d->dy * d->cos_a;
-    d->px += rx;
-    d->py += ry;
+    d->px += d->dx * d->cos_a - d->dy * d->sin_a;
+    d->py += d->dx * d->sin_a + d->dy * d->cos_a;
     d->dx = d->dy = 0;
-
-    /* this reading covers the time since the last one; slow roll / after a rest: not spread */
-    int64_t t = now_us();
-    int64_t span = t - d->seg[0].end;
-    if (span > SPAN_MAX_US) {
-        span = 0;
-    }
-    d->seg[1] = d->seg[0];
-    d->seg[0] = (struct seg){.x = rx, .y = ry, .start = t - span, .end = t};
     d->src = ev->dev;
     send_paced(dev);
     return ZMK_INPUT_PROC_CONTINUE;
@@ -233,7 +183,6 @@ static const struct zmk_input_processor_driver_api rotate_api = {
     static const struct rotate_config rotate_config_##n = {                                        \
         .angle_deg = DT_INST_PROP(n, angle_deg),                                                   \
         .min_interval_us = DT_INST_PROP(n, min_interval_us),                                       \
-        .delay_us = DT_INST_PROP(n, delay_us),                                                     \
     };                                                                                             \
     DEVICE_DT_INST_DEFINE(n, rotate_init, NULL, &rotate_data_##n, &rotate_config_##n, POST_KERNEL, \
                           CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, &rotate_api);

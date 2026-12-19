@@ -13,7 +13,3 @@ properties:
     type: int
     default: 7500
     description: Send at most one report per this many microseconds (the Bluetooth connection interval), and only when ZMK's Bluetooth mouse queue is empty
-  delay-us:
-    type: int
-    default: 4500
-    description: Each slot sends the motion up to this long ago, each reading spread evenly over its own time, so the same speed gives the same step every slot (a bit more than the sensor's 4 ms between readings)
