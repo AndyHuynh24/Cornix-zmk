@@ -82,8 +82,7 @@
         /* never nap (ZMK idle is switched off in cornix_ball.conf, only the screen rests):
            no "wait before it moves" after a short pause. Driver author's own option. */
         force-awake;
-        /* read the ball every 4 ms instead of 8 (Bluetooth sends every 7.5 ms: with 8 ms every 16th
-           slot had nothing new = a small hitch every ~120 ms). zip_rotate paces the reports. */
+        /* read the ball every 4 ms; the driver adds two readings up into one 8 ms report */
         force-awake-4ms-mode;
     };
 };
@@ -143,5 +142,9 @@
         compatible = "zmk,input-processor-rotate";
         #input-processor-cells = <0>;
         angle-deg = <74>;
+        /* no pacing here: like the trackball configs that feel smooth (roBa, moNa2), the sensor driver
+           adds readings up and reports every 8 ms (CONFIG_PMW3610_ALT_REPORT_INTERVAL_MIN in
+           cornix_ball.conf), and each report goes straight out. */
+        min-interval-us = <0>;
     };
 };

@@ -12,4 +12,4 @@ properties:
   min-interval-us:
     type: int
     default: 7500
-    description: Send at most one report per this many microseconds (the Bluetooth connection interval), and only when ZMK's Bluetooth mouse queue is empty
+    description: Send at most one report per this many microseconds (the Bluetooth connection interval), and only when ZMK's Bluetooth mouse queue is empty. 0 = no pacing, send each reading at once

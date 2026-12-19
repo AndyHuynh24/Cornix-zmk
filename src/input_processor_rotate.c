@@ -14,6 +14,7 @@
  * up here and sent at most once per min-interval-us, and only while ZMK's Bluetooth mouse queue is
  * empty, so reports never pile up there (a pile-up = the cursor trails behind, then catches up).
  * Motion left over when the ball stops goes out on the next slot (a timer nudges the input queue).
+ * min-interval-us = 0 turns the pacing off: every reading is sent at once, like stock ZMK.
  */
 #define DT_DRV_COMPAT zmk_input_processor_rotate
 
@@ -83,6 +84,9 @@ static void send_paced(const struct device *dev) {
         return;   /* under half a count: keep it for later */
     }
     int64_t now = now_us();
+    if (c->min_interval_us == 0) {
+        goto send;   /* no pacing: the sensor driver already merges readings (REPORT_INTERVAL_MIN) */
+    }
     if (now - d->next_due_us > c->min_interval_us) {
         d->next_due_us = now;   /* after a pause: the next slot is now */
     }
@@ -94,6 +98,7 @@ static void send_paced(const struct device *dev) {
         return;
     }
     d->next_due_us += c->min_interval_us;
+send:
     d->px -= ox;
     d->py -= oy;
     ball_report_now.dx = ox;
