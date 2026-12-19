@@ -501,6 +501,7 @@ void hub_screen_on_message(uint32_t p1, uint32_t p2) {
 #if IS_ENABLED(CONFIG_ZMK_HUB_LAYER_BEACON_RX)
 #include <zephyr/bluetooth/bluetooth.h>
 #include <zephyr/bluetooth/conn.h>
+#include <zephyr/input/input.h>
 
 #define REMOTE_FRESH_MS 4000   /* no broadcast for this long = keyboard off/away */
 #define KB_GONE_MS 120000      /* batteries: hide them after 2 min without a broadcast */
@@ -596,11 +597,14 @@ static int mode_for(const char *name) {
 }
 
 /* Listening for the keyboard's broadcast:
- *   connected to the computer   -> in every gap the computer leaves. CONFIG_BT_CTLR_SCAN_UNRESERVED
- *                                  (cornix_ball_solo.conf) makes the computer link interrupt the
- *                                  listening, never the other way round, so the cursor loses nothing
- *                                  and a layer change is heard at once, also in the middle of a
- *                                  move. Started once, not touched while the ball rolls.
+ *   ball moving the cursor      -> not at all. Measured on the Mac (Dec 18): with listening in every
+ *                                  gap, the ball got only ~48 of its 133 Bluetooth slots per second
+ *                                  (the MX: ~118), so the cursor ran at a third of the frame rate.
+ *                                  Listening starts again ROLL_END_MS after the ball stops, so a
+ *                                  layer key pressed while the ball is still is heard at once
+ *                                  (the keyboard broadcasts every 20 ms for 1.5 s after a change).
+ *   connected to the computer   -> in every gap the computer leaves (also while scrolling / swiping:
+ *                                  letting go of the layer key must be heard during the roll).
  *   not connected, or connected
  *   less than SETTLE_MS ago     -> short bursts only (pairing / reconnecting gets the radio)
  * The start/stop runs on its own little thread so it never delays a sensor reading. */
@@ -609,7 +613,9 @@ static int mode_for(const char *name) {
 #define LISTEN_BURST_EVERY 0x0040  /* 40 ms */
 #define LISTEN_BURST 0x0018        /* 15 ms */
 #define LISTEN_BURST_CURSOR 0x0008 /* 5 ms: the ball is moving the cursor */
+#define ROLL_END_MS 100            /* no motion for this long = the ball stopped: listen again */
 static bool link_settled;
+static volatile bool cursor_rolling;   /* motion in the last ROLL_END_MS (input thread sets it) */
 static void apply_scan(void);
 static void scan_light_cb(struct k_work *w);
 static K_WORK_DEFINE(scan_light_work, scan_light_cb);
@@ -688,9 +694,18 @@ static void scan_cb(const bt_addr_le_t *addr, int8_t rssi, uint8_t type, struct 
     }
 }
 
-static bool scan_ok;
+static bool scan_ok;   /* the radio is doing what apply_scan wants (listening, or deliberately not) */
 static void apply_scan(void) {
-    static uint16_t cur_interval, cur_window;
+    static uint16_t cur_interval, cur_window;   /* 0 = not listening */
+    if (cursor_rolling && mode == 0) {
+        /* the cursor gets every Bluetooth slot */
+        if (cur_window) {
+            bt_le_scan_stop();
+            cur_interval = cur_window = 0;
+        }
+        scan_ok = true;
+        return;
+    }
     struct bt_le_scan_param p = {
         .type = BT_LE_SCAN_TYPE_PASSIVE,
         .options = BT_LE_SCAN_OPT_NONE,
@@ -701,13 +716,13 @@ static void apply_scan(void) {
         p.interval = LISTEN_BURST_EVERY;
         p.window = ball_moving && mode == 0 ? LISTEN_BURST_CURSOR : LISTEN_BURST;
     }
-    if (scan_ok && p.interval == cur_interval && p.window == cur_window) {
+    if (scan_ok && cur_window && p.interval == cur_interval && p.window == cur_window) {
         return;   /* already listening this way: leave the radio alone */
     }
     bt_le_scan_stop();
     scan_ok = bt_le_scan_start(&p, scan_cb) == 0;
-    cur_interval = p.interval;
-    cur_window = p.window;
+    cur_interval = scan_ok ? p.interval : 0;
+    cur_window = scan_ok ? p.window : 0;
 }
 
 static void scan_start_cb(struct k_work *w) {
@@ -748,6 +763,26 @@ void hub_ball_active(bool active) {
     }
     k_work_submit_to_queue(&scan_q, &scan_light_work);
 }
+
+/* every motion event of the ball (input thread): stop listening at the first one, listen again
+   ROLL_END_MS after the last one. Cheap: a flag and a timer, the radio work is on scan_q. */
+static void roll_end_cb(struct k_work *w) {
+    cursor_rolling = false;
+    k_work_submit_to_queue(&scan_q, &scan_light_work);
+}
+static K_WORK_DELAYABLE_DEFINE(roll_end_work, roll_end_cb);
+
+static void ball_motion_cb(struct input_event *evt, void *user_data) {
+    if (evt->type != INPUT_EV_REL) {
+        return;
+    }
+    if (!cursor_rolling) {
+        cursor_rolling = true;
+        k_work_submit_to_queue(&scan_q, &scan_light_work);
+    }
+    k_work_reschedule_for_queue(&scan_q, &roll_end_work, K_MSEC(ROLL_END_MS));
+}
+INPUT_CALLBACK_DEFINE(DEVICE_DT_GET(DT_NODELABEL(trackball)), ball_motion_cb, NULL);
 
 /* keyboard went quiet: drop any mode, fall back to the hub's own layer name */
 static void stale_cb(struct k_work *w) {
