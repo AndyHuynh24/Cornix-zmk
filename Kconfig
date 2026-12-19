@@ -64,6 +64,11 @@ config ZMK_INPUT_PROCESSOR_ROTATE
     default y
     depends on DT_HAS_ZMK_INPUT_PROCESSOR_ROTATE_ENABLED
 
+config ZMK_HUB_RATE_STATS
+    bool "Test build: print once a second how many sensor readings / reports the ball handled (USB log)"
+    default n
+    depends on ZMK_INPUT_PROCESSOR_ROTATE
+
 config ZMK_INPUT_PROCESSOR_MOTION_KEY
     bool "Motion key input processor"
     default y

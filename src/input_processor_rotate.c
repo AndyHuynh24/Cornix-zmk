@@ -27,6 +27,10 @@
 #include "ball_report.h"
 
 struct ball_report ball_report_now;
+#if IS_ENABLED(CONFIG_ZMK_HUB_RATE_STATS)
+struct hub_rate_stats hub_stats;
+static int64_t stat_last_reading, stat_timer_due;
+#endif
 
 #define CODE_NEW_X INPUT_REL_MISC
 #define CODE_NEW_Y INPUT_REL_DIAL
@@ -84,6 +88,8 @@ static void send_paced(const struct device *dev) {
     }
     if (now < d->next_due_us || bt_queue_busy()) {
         int64_t wait = MAX(d->next_due_us - now, 1000);
+        STAT(now < d->next_due_us ? hub_stats.wait_slot++ : hub_stats.wait_busy++);
+        STAT(stat_timer_due = now + wait);
         k_work_reschedule(&d->flush_work, K_USEC(wait));
         return;
     }
@@ -93,12 +99,17 @@ static void send_paced(const struct device *dev) {
     ball_report_now.dx = ox;
     ball_report_now.dy = oy;
     ball_report_now.seq++;
+    STAT(hub_stats.sends++);
     if (ox != 0) {
         deliver(d->src, CODE_NEW_X, ox, oy == 0);
     }
     if (oy != 0) {
         deliver(d->src, CODE_NEW_Y, oy, true);
     }
+#if IS_ENABLED(CONFIG_ZMK_HUB_RATE_STATS)
+    uint32_t took = (uint32_t)(now_us() - now);
+    hub_stats.deliver_max_us = MAX(hub_stats.deliver_max_us, took);
+#endif
 }
 
 /* timer: ask the input thread (where all of this runs) to send the rest */
@@ -106,6 +117,10 @@ static void flush_cb(struct k_work *w) {
     struct k_work_delayable *dw = k_work_delayable_from_work(w);
     struct rotate_data *d = CONTAINER_OF(dw, struct rotate_data, flush_work);
     if (d->src) {
+#if IS_ENABLED(CONFIG_ZMK_HUB_RATE_STATS)
+        int64_t late = now_us() - stat_timer_due;
+        hub_stats.timer_late_max_us = MAX(hub_stats.timer_late_max_us, (uint32_t)MAX(late, 0));
+#endif
         input_report(d->src, INPUT_EV_REL, CODE_FLUSH, 0, true, K_NO_WAIT);
     }
 }
@@ -131,6 +146,7 @@ static int rotate_handle_event(const struct device *dev, struct input_event *ev,
         ev->code = CODE_NEW_X;   /* blank: nothing for the processors after this one */
         ev->value = 0;
         ev->sync = false;
+        STAT(hub_stats.flushes++);
         send_paced(dev);
         return ZMK_INPUT_PROC_CONTINUE;
     }
@@ -159,6 +175,16 @@ static int rotate_handle_event(const struct device *dev, struct input_event *ev,
     d->px += d->dx * d->cos_a - d->dy * d->sin_a;
     d->py += d->dx * d->sin_a + d->dy * d->cos_a;
     d->dx = d->dy = 0;
+#if IS_ENABLED(CONFIG_ZMK_HUB_RATE_STATS)
+    {
+        int64_t t = now_us();
+        hub_stats.readings++;
+        if (t - stat_last_reading < 100000) {
+            hub_stats.gap_max_us = MAX(hub_stats.gap_max_us, (uint32_t)(t - stat_last_reading));
+        }
+        stat_last_reading = t;
+    }
+#endif
     d->src = ev->dev;
     send_paced(dev);
     return ZMK_INPUT_PROC_CONTINUE;
