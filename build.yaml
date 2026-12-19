@@ -14,7 +14,7 @@ include:
   - board: xiao_ble//zmk
     shield: cornix_ball cornix_ball_solo
     snippet: zmk-usb-logging
-    cmake-args: -DCONFIG_ZMK_HUB_RATE_STATS=y -DCONFIG_ZMK_LOG_LEVEL=2
+    cmake-args: -DCONFIG_ZMK_HUB_RATE_STATS=y -DCONFIG_ZMK_LOGGING_MINIMAL=y -DCONFIG_ZMK_LOG_LEVEL_WRN=y
     artifact-name: hub_standalone_stats
 
   # --- Cornix halves ---
