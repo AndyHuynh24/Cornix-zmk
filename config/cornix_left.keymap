@@ -197,10 +197,10 @@
         game_layer {
             display-name = "GAME";
             bindings = <
-&trans  &trans  &trans    &kp UP    &trans     &trans                          &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &kp LEFT  &kp DOWN  &kp RIGHT  &trans                          &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans    &trans    &trans     &trans                          &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans                          &trans  &trans  &trans  &trans  &trans  &trans
 &trans  &trans  &trans    &trans    &trans     &trans           &trans  &trans &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &trans    &kp LCMD  &kp SPACE  &lt SETTG LCTRL                 &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans    &trans  &kp SPACE  &trans                 &trans  &trans  &trans  &trans  &trans  &trans
             >;
         };
 
